@@ -7,6 +7,7 @@ import { formatteerDatum, naarIsoDatum } from "@/lib/formatteer";
 import { werkset } from "@/lib/data/werkset";
 import { supabaseServer } from "@/lib/supabase/server";
 import type { Activiteitsoort } from "@/lib/data/types";
+import { nieuweVoorbereidingDatum } from "@/lib/afspraken/verplaatsen";
 import {
   activiteitsoortSchema,
   afgesprokenTrainingenSchema,
@@ -14,6 +15,7 @@ import {
   klantSchema,
   leesUren,
   urenregelSchema,
+  verplaatsSchema,
 } from "@/lib/validatie/afspraak";
 
 /**
@@ -356,6 +358,51 @@ export async function annuleerAfspraak(
     melding: voorbereidingGedaan
       ? "Afspraak geannuleerd. De voorbereidingsuren blijven meetellen."
       : "Afspraak geannuleerd.",
+  };
+}
+
+/**
+ * Een afspraak naar een andere datum verplaatsen (SPEC.md 6.2), bijvoorbeeld
+ * omdat hij op de verkeerde dag stond. Het dagdeel en de tijden blijven
+ * staan; de voorbereiding schuift mee.
+ */
+export async function verplaatsAfspraak(
+  invoer: unknown,
+): Promise<ActieResultaat> {
+  const gecontroleerd = verplaatsSchema.safeParse(invoer);
+  if (!gecontroleerd.success) {
+    return fout(gecontroleerd.error.issues[0]?.message ?? "Kies een geldige datum.");
+  }
+  const { afspraakId, datum } = gecontroleerd.data;
+
+  const gegevens = await werkset();
+  const afspraak = gegevens.afspraken.find((a) => a.id === afspraakId);
+  if (!afspraak || afspraak.medewerkerId !== gegevens.ik.id) {
+    return fout("Deze afspraak is niet gevonden.");
+  }
+  if (afspraak.datum === datum) {
+    return fout("De afspraak staat al op die datum.");
+  }
+
+  const supabase = await supabaseServer();
+  const { error } = await supabase
+    .from("afspraken")
+    .update({
+      datum,
+      voorbereiding_datum: nieuweVoorbereidingDatum(
+        afspraak.datum,
+        afspraak.voorbereidingDatum,
+        datum,
+      ),
+      gewijzigd_door: gegevens.ik.id,
+    })
+    .eq("id", afspraakId);
+  if (error) return fout("De afspraak kon niet worden verplaatst.", error);
+
+  ververs();
+  return {
+    gelukt: true,
+    melding: `Afspraak verplaatst naar ${formatteerDatum(datum)}.`,
   };
 }
 

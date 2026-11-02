@@ -9,8 +9,8 @@ import { CalendarClock, Save, Trash2, XCircle } from "lucide-react";
 import {
   annuleerAfspraak,
   bewaarAfspraak,
-  verwijderAfspraak,
 } from "@/app/afspraken/acties";
+import { VerwijderDialoog } from "@/components/afspraken/afspraak-acties";
 import { KlantKiezer } from "@/components/afspraken/klant-kiezer";
 import { NieuweKlantDialoog } from "@/components/afspraken/nieuwe-klant-dialoog";
 import { PrivacyWaarschuwing } from "@/components/privacy-waarschuwing";
@@ -140,6 +140,7 @@ export function AfspraakFormulier({
   const router = useRouter();
   const [melding, setMelding] = React.useState<string | null>(null);
   const [annuleerDialoog, setAnnuleerDialoog] = React.useState(false);
+  const [verwijderDialoog, setVerwijderDialoog] = React.useState(false);
 
   const {
     control,
@@ -237,15 +238,6 @@ export function AfspraakFormulier({
     if (resultaat.gelukt) router.refresh();
   }
 
-  async function verwijder() {
-    if (!afspraak) return;
-    const resultaat = await verwijderAfspraak(afspraak.id);
-    setMelding(resultaat.melding ?? null);
-    if (resultaat.gelukt) {
-      onNieuw();
-      router.refresh();
-    }
-  }
 
   return (
     <form onSubmit={handleSubmit(opslaan)} className="flex flex-col gap-5">
@@ -545,7 +537,7 @@ export function AfspraakFormulier({
             type="button"
             variant="ghost"
             className="text-destructive"
-            onClick={verwijder}
+            onClick={() => setVerwijderDialoog(true)}
           >
             <Trash2 aria-hidden />
             Verwijderen
@@ -565,6 +557,15 @@ export function AfspraakFormulier({
         (SPEC.md 5.5). Zonder deze vraag zou dat werk stilzwijgend uit de
         urenverantwoording vallen.
       */}
+      {afspraak ? (
+        <VerwijderDialoog
+          afspraak={afspraak}
+          open={verwijderDialoog}
+          onOpenChange={setVerwijderDialoog}
+          onVerwijderd={onNieuw}
+        />
+      ) : null}
+
       <Dialog open={annuleerDialoog} onOpenChange={setAnnuleerDialoog}>
         <DialogContent>
           <DialogHeader>

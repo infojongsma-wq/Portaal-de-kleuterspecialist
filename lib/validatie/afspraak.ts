@@ -146,6 +146,12 @@ export function afspraakSchemaVoor(soort?: SoortRegels) {
 export const afspraakSchema = afspraakSchemaVoor();
 
 /** Trainingen in één keer aan een school hangen, zonder datum. */
+/** Een afspraak verplaatsen naar een andere datum (SPEC.md 6.2). */
+export const verplaatsSchema = z.object({
+  afspraakId: z.uuid("Deze afspraak is niet gevonden."),
+  datum: isoDatum,
+});
+
 export const afgesprokenTrainingenSchema = z.object({
   klantId: z.string().min(1, "Kies een school."),
   activiteitsoortIds: z

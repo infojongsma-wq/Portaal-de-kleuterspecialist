@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { AfspraakActiebalk } from "@/components/afspraken/afspraak-acties";
 import { AfspraakFormulier } from "@/components/afspraken/afspraak-formulier";
 import { Agenda } from "@/components/afspraken/agenda";
 import { Trainingslijst } from "@/components/afspraken/trainingslijst";
@@ -77,20 +78,32 @@ export function Werkblad({
       </Card>
 
       <div className="flex min-h-0 flex-col gap-5">
-        <Card className="min-h-[560px] flex-1 p-4">
-          <Agenda
-            afspraken={inDeAgenda}
-            nietInzetbareDagen={nietInzetbareDagen}
-            geselecteerdeAfspraakId={afspraakId}
-            onKiesAfspraak={(id) => {
-              setAfspraakId(id);
-              setGekozenDatum(null);
-            }}
-            onKiesDatum={(datum) => {
-              setAfspraakId(null);
-              setGekozenDatum(datum);
-            }}
-          />
+        <Card className="flex min-h-[560px] flex-1 flex-col p-4">
+          {/* Verplaatsen en verwijderen bij de gekozen afspraak (SPEC.md 6.2). */}
+          {gekozenAfspraak ? (
+            <AfspraakActiebalk
+              afspraak={gekozenAfspraak}
+              onVerwijderd={() => {
+                setAfspraakId(null);
+                setGekozenDatum(null);
+              }}
+            />
+          ) : null}
+          <div className="min-h-[520px] flex-1">
+            <Agenda
+              afspraken={inDeAgenda}
+              nietInzetbareDagen={nietInzetbareDagen}
+              geselecteerdeAfspraakId={afspraakId}
+              onKiesAfspraak={(id) => {
+                setAfspraakId(id);
+                setGekozenDatum(null);
+              }}
+              onKiesDatum={(datum) => {
+                setAfspraakId(null);
+                setGekozenDatum(datum);
+              }}
+            />
+          </div>
         </Card>
 
         <Card>

@@ -633,6 +633,13 @@ Onder het formulier een **live urenberekening** die meteen laat zien: `3,00 op l
 **Rechts — permanente agenda:**
 FullCalendar met knoppen voor maand, week en dag. Kleuren per activiteitsoort. Klikken op een afspraak laadt deze in het formulier. Vandaag gemarkeerd. Schoolvakanties met een grijze achtergrond.
 
+Is er een afspraak aangeklikt, dan staan boven de agenda twee knoppen, voor als iets op de verkeerde dag of dubbel is ingepland:
+
+- **Verplaatsen** — vraagt een nieuwe datum. Het dagdeel en de tijden blijven staan; de voorbereiding schuift evenveel dagen mee (stond hij op dezelfde dag, dan op de nieuwe dag). De status verandert niet. Dit is iets anders dan de status `verzet` (5.5): verplaatsen verbetert de datum van dezelfde afspraak.
+- **Verwijderen** — na een controlevraag. Staat de training als gedaan afgevinkt, dan zegt de vraag erbij dat hij ook uit Trainingen gedaan (6.6) verdwijnt. De knop Verwijderen onder het formulier stelt dezelfde vraag.
+
+Alleen de medewerker zelf verplaatst en verwijdert; de agenda medewerkers in Beheer blijft alleen om te bekijken.
+
 **Boven — knoppenbalk:**
 `Afspraken` · `Overzicht` · `Klanten` · `Mijn uren` · `Ritten` · (bij beheerder) `Beheer`
 
