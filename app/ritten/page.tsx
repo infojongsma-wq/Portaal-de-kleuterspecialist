@@ -3,6 +3,7 @@ import { MedewerkerKiezer } from "@/components/ritten/medewerker-kiezer";
 import { RittenWerkblad } from "@/components/ritten/ritten-werkblad";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { rittenset, rittenVan } from "@/lib/data/ritten";
+import { verblijfskostenset } from "@/lib/data/verblijfskosten";
 import { werkset } from "@/lib/data/werkset";
 import {
   inMaand,
@@ -12,6 +13,7 @@ import {
   verschuifMaand,
 } from "@/lib/ritten/maand";
 import { eerderGebruiktePlaatsen } from "@/lib/ritten/plaatsen";
+import { mailInstellingen } from "@/lib/weekmail/smtp";
 
 export const metadata = { title: "Ritten · De Kleuterspecialist" };
 export const dynamic = "force-dynamic";
@@ -29,7 +31,11 @@ export default async function RittenPagina({
   searchParams: Promise<{ maand?: string; medewerker?: string }>;
 }) {
   const parameters = await searchParams;
-  const [gegevens, ritten] = await Promise.all([werkset(), rittenset()]);
+  const [gegevens, ritten, verblijf] = await Promise.all([
+    werkset(),
+    rittenset(),
+    verblijfskostenset(),
+  ]);
   const { ik } = gegevens;
   const isBeheerder = ik.rol === "beheerder";
 
@@ -58,7 +64,7 @@ export default async function RittenPagina({
   return (
     <Pagina
       titel="Ritten"
-      omschrijving="Houd hier je gereden kilometers en je reistijd bij. De reistijd telt mee voor je uren. Per maand kun je de ritten afdrukken of als Excel downloaden, ook halverwege de maand."
+      omschrijving="Houd hier je gereden kilometers en je reistijd bij, en declareer verblijfskosten zoals een hotel. De reistijd telt mee voor je uren. Per maand kun je alles afdrukken of als Excel downloaden, ook halverwege de maand."
       acties={
         isBeheerder ? (
           <MedewerkerKiezer
@@ -105,6 +111,12 @@ export default async function RittenPagina({
                 rit.afwijkendeReistijdMinuten === null,
             ).length
           }
+          maandVerblijfskosten={verblijf.declaraties.filter(
+            (d) => d.medewerkerId === bekeken.id && inMaand(d.datum, maand),
+          )}
+          verblijfskostenBeschikbaar={verblijf.beschikbaar}
+          // De kopie van de bon gaat naar hetzelfde adres als de weekmail.
+          bonAdres={mailInstellingen().instellingen?.aan ?? null}
           vandaag={vandaag}
         />
       ) : (

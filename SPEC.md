@@ -383,6 +383,24 @@ afspraak_id        uuid not null unique references afspraken(id) on delete casca
 - Hooguit één automatische weekmail per week: een unieke index op `week` waar `automatisch` waar is.
 - Een training staat hooguit één keer in een weekmail: `afspraak_id` is uniek. Wordt een training uitgevinkt en later opnieuw afgevinkt, dan komt hij niet nog eens in de mail.
 
+### 4.14 `verblijfskosten`
+
+Verblijfskosten die een medewerker declareert, zoals een hotel (6.7).
+
+```sql
+id                       uuid primary key
+medewerker_id            uuid not null references profielen(id)
+datum                    date not null
+omschrijving             text not null                 -- bijvoorbeeld "Hotel, 1 nacht"
+bedrag                   numeric(8,2) not null check (bedrag > 0)
+doel                     text not null                 -- waarvoor; met privacywaarschuwing
+betaald_op               date                          -- leeg zolang niet betaald
+betaald_vastgelegd_door  uuid references profielen(id)
+```
+
+- De bon staat niet in het portaal: de medewerker mailt een kopie naar de beheerder.
+- Een medewerker kan een declaratie toevoegen, wijzigen en verwijderen zolang `betaald_op` leeg is, en kan hem niet zelf op betaald zetten. De database bewaakt dat. Elke wijziging komt in het wijzigingslog (4.10).
+
 ---
 
 ## 5. Rekenregels
@@ -671,6 +689,7 @@ Alleen voor `beheerder`:
 
 - **Trainingen gedaan** — een blok dat in- en uitklapt, standaard dicht; dicht toont het hoeveel trainingen nog te factureren zijn en hoeveel er nieuw zijn voor de weekmail. Open: per medewerker de afspraken op school met status `voltooid`, de nieuwste bovenaan. Ook wat al was afgevinkt voordat dit blok bestond. Per regel: datum, school met plaats, titel met soort, en het vinkje **Factuur verstuurd**, met altijd **Ja** ernaast en de datum waarop het is gezet (4.12). Twee tabbladen: **Nog te factureren** en **Factuur verstuurd**. Aanvinken zet een training in het tweede tabblad, uitvinken terug in het eerste. Wat in de volgende weekmail komt, heeft het label **Nieuw**. Alleen de beheerder ziet en zet het vinkje.
 - **Agenda medewerkers** (`/beheer/agenda`) — één FullCalendar met de afspraken van alle medewerkers, elke medewerker in een eigen kleur en per medewerker aan en uit te zetten. Klikken op een afspraak toont de details ernaast. Alleen bekijken: wijzigen doet de medewerker zelf, in de eigen agenda.
+- **Verblijfskosten** — een blok dat in- en uitklapt, standaard dicht; dicht toont het het bedrag dat nog te betalen is. Open: per medewerker de gedeclareerde verblijfskosten (4.14), de nieuwste bovenaan, in de tabbladen **Nog te betalen** en **Betaald**. Per regel datum, omschrijving, doel en bedrag, en het vinkje **Betaald** met altijd **Ja** ernaast en de datum waarop het is gezet. Daarna kan de medewerker de declaratie niet meer wijzigen of verwijderen.
 - **Weekmail** — elke maandag om 08:00 Nederlandse tijd een mail naar het adres in de serverinstelling `WEEKMAIL_AAN`, met per medewerker de trainingen die sinds de vorige weekmail als gedaan zijn afgevinkt en waarvan de factuur nog niet is verstuurd: datum, school met plaats en titel. De eerste weekmail bevat alles wat al was afgevinkt. Er staat geen link in: de beheerder logt zelf in, en spamfilters weigeren mail met een link naar vercel.app. Is er niets nieuws, dan gaat de mail toch, met die mededeling. De knop **Nu versturen** stuurt dezelfde mail meteen. In Beheer staat wanneer de laatste weekmail ging. De mail gaat via de mailserver van het eigen domein (3), niet via een aparte maildienst.
   - *Tijdstip:* Vercel roept het adres op maandag twee keer aan, om 06:00 en 07:00 UTC; de mail gaat bij de aanroep waarbij het in Nederland tussen 08:00 en 09:00 is. Zo klopt het in zomer- en wintertijd. Op het gratis Vercel-abonnement komt een aanroep ergens binnen dat uur, dus tussen 08:00 en 09:00.
 - **Medewerkers** — profielen aanmaken, uitnodigen per e-mail, contract met uren per week en ingangsdatum vastleggen
@@ -706,6 +725,8 @@ Onder het formulier staat meteen het totaal: `46,8 km · € 11,70 · reistijd 1
 
 **Rechts:** de ritten van de gekozen maand, met pijltjes naar de vorige en volgende maand. Per rit: datum, doel, van – naar, km, reistijd (met "aangepast" bij een afwijkende reistijd) en bedrag, met wijzigen en verwijderen (na bevestiging). Ook ritten uit het verleden zijn te wijzigen, dus ook hun reistijd. Onderaan het totaal aantal km, het totaalbedrag, de totale reistijd en het deel daarvan dat als werktijd telt (na de eigen tijd per dag, 5.2).
 
+**Verblijfskosten** (4.14), zoals een hotel: links onder de rit een tweede formulier met Datum, Omschrijving, Bedrag en Doel (met privacywaarschuwing), en de zin *"Stuur een kopie van de bon per mail naar …"* met het adres uit `WEEKMAIL_AAN`. Rechts onder de ritten de verblijfskosten van de gekozen maand: datum, omschrijving, doel, bedrag en of ze betaald zijn, met een totaal. Zolang een declaratie niet betaald is, kan de medewerker hem wijzigen en verwijderen (na bevestiging). Afdrukken neemt ze mee; in de Excel staan ze op een eigen blad.
+
 **Ritten zonder reistijd**, bijvoorbeeld van vóór de reistijd bij de ritten kwam: het tabblad meldt hoeveel het er zijn, met de knop **Reistijden aanvullen**. Die bepaalt de reisduur van die ritten zoals bij een nieuwe rit (5.7). Wat niet lukt, vult de medewerker zelf in met **Afwijkende reistijd**.
 
 Twee knoppen voor de gekozen maand, op elk moment, ook halverwege de maand:
@@ -733,6 +754,7 @@ Op elke tabel RLS aanzetten. Basisregels:
 | `urenregels` | alleen waar `medewerker_id` = eigen profiel | alles |
 | `ritten` | alleen waar `medewerker_id` = eigen profiel | alles |
 | `verstuurde_facturen` | geen toegang | alles |
+| `verblijfskosten` | eigen lezen; toevoegen, wijzigen en verwijderen zolang niet betaald; niet zelf op betaald zetten | alles |
 | `weekmails`, `weekmail_trainingen` | geen toegang | alles |
 | `activiteitsoorten` | alleen lezen | alles |
 | `niet_inzetbare_dagen` | alleen lezen | alles |
@@ -782,13 +804,14 @@ Verplichte geautomatiseerde tests vóór fase 4 als afgerond geldt:
 8. Afspraken 'anders' (5.1 en 5.3): zelf ingevulde uren tellen mee zonder voorbereiding en reistijd; Niet beschikbaar telt nergens mee, ook niet in de waarschuwing bij meer dan 12 uur
 9. Ritten (5.7): de km bij heen en terug, het bedrag per rit op centen, de voorbeeldmaand, en het terugvinden van een eerder gereden route in beide richtingen. De autorisatietest uit punt 7 geldt ook voor ritten
 10. Trainingen gedaan en weekmail (6.6): alleen afspraken op school met status `voltooid`, ook eerder afgevinkte; de weekmail bevat alleen wat nog niet gemeld is en nog geen verstuurde factuur heeft, en gaat alleen op maandag tussen 08:00 en 09:00 Nederlandse tijd, in zomer- en wintertijd. Een medewerker kan het factuurvinkje niet zien of zetten
+11. Verblijfskosten (6.6 en 6.7): het totaal op hele centen, een bedrag met hooguit twee decimalen, en de autorisatie: een medewerker ziet alleen de eigen declaraties, zet ze niet zelf op betaald, en wijzigt of verwijdert ze niet meer zodra ze betaald zijn
 
 ---
 
 ## 10. Wat expliciet niet in versie 1 zit
 
 - Verlof-, ziekte- en feestdagregistratie
-- Onkostendeclaratie. De rittenregistratie met kilometervergoeding zit er wél in (6.7)
+- Onkostendeclaratie. De rittenregistratie met kilometervergoeding en de verblijfskosten zitten er wél in (6.7)
 - Facturatie aan scholen. Het vinkje **Factuur verstuurd** (6.6) zit er wél in: dat legt alleen vast dát er een factuur is gestuurd
 - Mobiele app of telefooninvoer
 - Koppeling met Outlook of Google Agenda

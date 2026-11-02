@@ -9,6 +9,7 @@ import { supabaseBeheer } from "@/lib/supabase/beheer";
 import { supabaseServer } from "@/lib/supabase/server";
 import { afrondOpDecimalen } from "@/lib/uren";
 import { factuurVinkjeSchema } from "@/lib/validatie/factuur";
+import { betaaldVinkjeSchema } from "@/lib/validatie/verblijfskosten";
 import { verstuurWeekmail } from "@/lib/weekmail/versturen";
 import { medewerkerSchema } from "@/lib/validatie/medewerker";
 import { kilometervergoedingSchema, leesDecimaal } from "@/lib/validatie/rit";
@@ -624,4 +625,52 @@ export async function verstuurWeekmailNu(): Promise<BeheerResultaat> {
     case "fout":
       return { gelukt: false, melding: uitkomst.melding };
   }
+}
+
+/**
+ * Het vinkje "Betaald" bij verblijfskosten (SPEC.md 6.6): de beheerder legt
+ * vast dat het bedrag aan de medewerker is betaald. Daarna kan de medewerker
+ * de declaratie niet meer wijzigen of verwijderen.
+ */
+export async function zetVerblijfskostenBetaald(
+  invoer: unknown,
+): Promise<BeheerResultaat> {
+  const gecontroleerd = betaaldVinkjeSchema.safeParse(invoer);
+  if (!gecontroleerd.success) {
+    return {
+      gelukt: false,
+      melding: gecontroleerd.error.issues[0]?.message ?? "Dat ging mis.",
+    };
+  }
+
+  const gegevens = await werkset();
+  if (gegevens.ik.rol !== "beheerder") {
+    return { gelukt: false, melding: "Alleen de beheerder kan dit wijzigen." };
+  }
+
+  const { id, betaald } = gecontroleerd.data;
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase
+    .from("verblijfskosten")
+    .update(
+      betaald
+        ? { betaald_op: vandaagInNederland(), betaald_vastgelegd_door: gegevens.ik.id }
+        : { betaald_op: null, betaald_vastgelegd_door: null },
+    )
+    .eq("id", id)
+    .select("id");
+
+  if (error) {
+    return {
+      gelukt: false,
+      melding: `Het vinkje kon niet worden opgeslagen. (${error.message})`,
+    };
+  }
+  if (!data || data.length === 0) {
+    return { gelukt: false, melding: "Deze declaratie is niet gevonden." };
+  }
+
+  revalidatePath("/beheer");
+  revalidatePath("/ritten");
+  return { gelukt: true };
 }

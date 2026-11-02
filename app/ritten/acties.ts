@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { rittenset, rittenVan } from "@/lib/data/ritten";
+import { verblijfskostenset } from "@/lib/data/verblijfskosten";
 import type { Klant, Profiel, Rit } from "@/lib/data/types";
 import { werkset } from "@/lib/data/werkset";
 import { formatteerDatum } from "@/lib/formatteer";
@@ -29,6 +30,7 @@ import {
   ritSchema,
   thuisadresSchema,
 } from "@/lib/validatie/rit";
+import { verblijfskostenSchema } from "@/lib/validatie/verblijfskosten";
 
 /**
  * Schrijfacties van de rittenregistratie (SPEC.md 6.7). Zoals overal in het
@@ -469,4 +471,88 @@ export async function bewaarThuisadres(
   revalidatePath("/ritten");
   revalidatePath("/beheer");
   return { gelukt: true, melding: "Thuisadres opgeslagen." };
+}
+
+// ---------------------------------------------------------------------------
+// Verblijfskosten
+// ---------------------------------------------------------------------------
+
+const NOG_GEEN_VERBLIJFSKOSTEN =
+  "De verblijfskosten staan nog niet in de database: de SQL-stap is nog niet gedraaid. Zie PUBLICEREN.md, stap 4g.";
+
+/**
+ * Verblijfskosten declareren of wijzigen (SPEC.md 6.7). Alleen de eigen
+ * declaraties, en alleen zolang ze niet betaald zijn; dat bewaakt ook de
+ * database.
+ */
+export async function bewaarVerblijfskosten(
+  invoer: unknown,
+): Promise<ActieResultaat> {
+  const gecontroleerd = verblijfskostenSchema.safeParse(invoer);
+  if (!gecontroleerd.success) {
+    return {
+      gelukt: false,
+      melding: "Niet alle velden zijn goed ingevuld.",
+      velden: veldfouten(gecontroleerd.error.issues),
+    };
+  }
+
+  const waarden = gecontroleerd.data;
+  const [gegevens, set] = await Promise.all([werkset(), verblijfskostenset()]);
+  if (!set.beschikbaar) return fout(NOG_GEEN_VERBLIJFSKOSTEN);
+
+  const bestaande = waarden.id
+    ? set.declaraties.find((d) => d.id === waarden.id)
+    : undefined;
+  if (waarden.id && !bestaande) return fout("Deze declaratie is niet gevonden.");
+  if (bestaande && bestaande.medewerkerId !== gegevens.ik.id) {
+    return fout("Deze declaratie is niet van jou.");
+  }
+  if (bestaande?.betaaldOp) {
+    return fout("Deze declaratie is al betaald en kan niet meer worden gewijzigd.");
+  }
+
+  const rij = {
+    medewerker_id: gegevens.ik.id,
+    datum: waarden.datum,
+    omschrijving: waarden.omschrijving,
+    bedrag: Math.round((leesDecimaal(waarden.bedrag) ?? 0) * 100) / 100,
+    doel: waarden.doel,
+  };
+
+  const supabase = await supabaseServer();
+  const { error } = bestaande
+    ? await supabase.from("verblijfskosten").update(rij).eq("id", bestaande.id)
+    : await supabase.from("verblijfskosten").insert(rij);
+  if (error) return fout("De verblijfskosten konden niet worden opgeslagen.", error);
+
+  revalidatePath("/ritten");
+  revalidatePath("/beheer");
+  return {
+    gelukt: true,
+    melding: bestaande ? "Declaratie bijgewerkt." : "Verblijfskosten opgeslagen.",
+  };
+}
+
+export async function verwijderVerblijfskosten(
+  id: string,
+): Promise<ActieResultaat> {
+  const [gegevens, set] = await Promise.all([werkset(), verblijfskostenset()]);
+  if (!set.beschikbaar) return fout(NOG_GEEN_VERBLIJFSKOSTEN);
+
+  const declaratie = set.declaraties.find((d) => d.id === id);
+  if (!declaratie || declaratie.medewerkerId !== gegevens.ik.id) {
+    return fout("Deze declaratie is niet gevonden.");
+  }
+  if (declaratie.betaaldOp) {
+    return fout("Deze declaratie is al betaald en kan niet meer worden verwijderd.");
+  }
+
+  const supabase = await supabaseServer();
+  const { error } = await supabase.from("verblijfskosten").delete().eq("id", id);
+  if (error) return fout("De declaratie kon niet worden verwijderd.", error);
+
+  revalidatePath("/ritten");
+  revalidatePath("/beheer");
+  return { gelukt: true, melding: "Declaratie verwijderd." };
 }

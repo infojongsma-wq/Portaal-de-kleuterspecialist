@@ -47,6 +47,7 @@ const TABELLEN = [
   "verstuurde_facturen",
   "weekmails",
   "weekmail_trainingen",
+  "verblijfskosten",
 ] as const;
 
 interface Uitkomst {

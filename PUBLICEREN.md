@@ -472,6 +472,24 @@ reistijd in de uren.
 
 ---
 
+## Stap 4g — Verblijfskosten (jij, ±2 minuten)
+
+Bij **Ritten** kan de medewerker verblijfskosten declareren, zoals een hotel;
+in **Beheer** vink jij aan wanneer het is betaald.
+
+1. Open `supabase/migrations/20261102090000_verblijfskosten.sql` op GitHub en
+   kopieer het met **Copy raw file**.
+2. Supabase → **SQL Editor** → **+ New query**. Plak het in dat lege venster.
+3. Klik op **Run**. Onderin hoort `Success. No rows returned` te staan. Twee
+   keer draaien kan geen kwaad.
+
+Daarna staat bij Ritten het formulier **Verblijfskosten declareren**, en in
+Beheer het blok **Verblijfskosten**. Opnieuw publiceren is niet nodig. Onder
+het formulier staat dat de medewerker een kopie van de bon mailt, naar het
+adres in `WEEKMAIL_AAN` (stap 4e).
+
+---
+
 ## Stap 5 — Instellingen die nog kloppen moeten
 
 Voordat je echte uren gaat bijhouden:
@@ -545,6 +563,8 @@ Je portaal staat nu op een `vercel.app`-adres. Voor `portaal.dekleuterspecialist
 | Agenda medewerkers (Beheer, knop rechtsboven) | gebouwd |
 | Weekmail op maandag 08:00 | gebouwd — zie stap 4e, eerst de mailbox instellen in Vercel |
 | Reistijd uit de ritten, met Afwijkende reistijd | gebouwd — zie stap 4f, eerst de SQL draaien |
+| Afspraak verplaatsen en verwijderen vanuit de agenda | gebouwd |
+| Verblijfskosten declareren, met vinkje Betaald in Beheer | gebouwd — zie stap 4g, eerst de SQL draaien |
 | Tweestapsverificatie voor de beheerder | nog te bouwen |
 | Schoolvakanties invoeren in Beheer | nog te bouwen |
 | Instellingen wijzigen in Beheer | alleen de kilometervergoeding; de rest nog te lezen, niet te wijzigen |

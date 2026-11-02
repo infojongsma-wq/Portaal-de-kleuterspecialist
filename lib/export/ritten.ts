@@ -1,9 +1,10 @@
 import ExcelJS from "exceljs";
 
-import type { Rit } from "@/lib/data/types";
+import type { Rit, Verblijfskosten } from "@/lib/data/types";
 import { formatteerBedrag, formatteerDatum } from "@/lib/formatteer";
 import { maandNaam } from "@/lib/ritten/maand";
 import { naarRitReistijdInvoer } from "@/lib/ritten/reistijd";
+import { verblijfskostenTotaal } from "@/lib/ritten/verblijfskosten";
 import {
   afrondUren,
   bedragVanRit,
@@ -51,6 +52,8 @@ export interface RittenExport {
   huidigeVergoeding: number | null;
   /** Uit `instellingen`; voor de reistijd die als werktijd telt (SPEC.md 5.2). */
   eigenReistijdUrenPerDag: number;
+  /** De verblijfskosten van die maand; die krijgen een eigen blad (SPEC.md 6.7). */
+  verblijfskosten: Verblijfskosten[];
   /** `jjjj-mm-dd` */
   vandaag: string;
 }
@@ -281,5 +284,79 @@ export function rittenWerkboek(invoer: RittenExport): ExcelJS.Workbook {
     });
   }
 
+  verblijfskostenBlad(werkboek, invoer);
+
   return werkboek;
 }
+
+/** Op het tweede blad: de verblijfskosten van de maand, met een totaal. */
+function verblijfskostenBlad(werkboek: ExcelJS.Workbook, invoer: RittenExport) {
+  const naamVanMaand = maandNaam(invoer.maand);
+  const blad = werkboek.addWorksheet(`Verblijfskosten ${naamVanMaand}`, {
+    pageSetup: {
+      paperSize: 9, // A4
+      orientation: "landscape",
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+    },
+  });
+
+  blad.columns = [
+    { key: "datum", width: 12 },
+    { key: "omschrijving", width: 34 },
+    { key: "doel", width: 40 },
+    { key: "bedrag", width: 13 },
+    { key: "betaald", width: 14 },
+  ];
+
+  blad.getCell("A1").value = `Verblijfskosten ${naamVanMaand}`;
+  blad.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF026666" } };
+  blad.getCell("A2").value = "Medewerker";
+  blad.getCell("A2").font = { bold: true };
+  blad.getCell("B2").value = invoer.naam;
+
+  const kop = blad.getRow(4);
+  kop.values = [...VERBLIJFSKOSTEN_KOPPEN];
+  kop.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  kop.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF026666" } };
+
+  if (invoer.verblijfskosten.length === 0) {
+    blad.getCell("B5").value = `Geen verblijfskosten in ${naamVanMaand}.`;
+    return;
+  }
+
+  for (const declaratie of invoer.verblijfskosten) {
+    const rij = blad.addRow({
+      datum: excelDatum(declaratie.datum),
+      omschrijving: declaratie.omschrijving,
+      doel: declaratie.doel,
+      bedrag: declaratie.bedrag,
+      betaald: declaratie.betaaldOp ? excelDatum(declaratie.betaaldOp) : "nog niet",
+    });
+    rij.getCell("datum").numFmt = "dd-mm-yyyy";
+    rij.getCell("bedrag").numFmt = '"€" #,##0.00';
+    if (declaratie.betaaldOp) rij.getCell("betaald").numFmt = "dd-mm-yyyy";
+  }
+
+  const eerste = 5;
+  const laatste = 4 + invoer.verblijfskosten.length;
+  const totaal = blad.addRow({
+    omschrijving: `Totaal ${naamVanMaand}`,
+    bedrag: {
+      formula: `SUM(D${eerste}:D${laatste})`,
+      result: verblijfskostenTotaal(invoer.verblijfskosten),
+    },
+  });
+  totaal.font = { bold: true };
+  totaal.border = { top: { style: "thin" } };
+  totaal.getCell("bedrag").numFmt = '"€" #,##0.00';
+}
+
+export const VERBLIJFSKOSTEN_KOPPEN = [
+  "Datum",
+  "Omschrijving",
+  "Doel",
+  "Bedrag",
+  "Betaald op",
+] as const;

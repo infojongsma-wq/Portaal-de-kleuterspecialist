@@ -1,4 +1,5 @@
 import { rittenset, rittenVan } from "@/lib/data/ritten";
+import { verblijfskostenset } from "@/lib/data/verblijfskosten";
 import { werkset } from "@/lib/data/werkset";
 import { rittenBestandsnaam, rittenWerkboek } from "@/lib/export/ritten";
 import {
@@ -19,7 +20,11 @@ import {
  */
 export async function GET(verzoek: Request) {
   const parameters = new URL(verzoek.url).searchParams;
-  const [gegevens, ritten] = await Promise.all([werkset(), rittenset()]);
+  const [gegevens, ritten, verblijf] = await Promise.all([
+    werkset(),
+    rittenset(),
+    verblijfskostenset(),
+  ]);
   const { ik } = gegevens;
 
   if (!ritten.beschikbaar) {
@@ -55,6 +60,9 @@ export async function GET(verzoek: Request) {
     ),
     huidigeVergoeding: gegevens.instellingen.kilometervergoedingPerKm,
     eigenReistijdUrenPerDag: gegevens.instellingen.eigenReistijdUrenPerDag,
+    verblijfskosten: verblijf.declaraties.filter(
+      (d) => d.medewerkerId === medewerker.id && inMaand(d.datum, maand),
+    ),
     vandaag,
   });
 

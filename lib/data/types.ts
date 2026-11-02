@@ -169,6 +169,20 @@ export interface Rit {
   aangemaaktOp: string;
 }
 
+/** Gedeclareerde verblijfskosten, zoals een hotel (SPEC.md 4.14). */
+export interface Verblijfskosten {
+  id: string;
+  medewerkerId: string;
+  datum: string;
+  omschrijving: string;
+  /** In euro's. */
+  bedrag: number;
+  doel: string;
+  /** Datum waarop de beheerder het bedrag heeft betaald, of `null`. */
+  betaaldOp: string | null;
+  aangemaaktOp: string;
+}
+
 export interface NietInzetbareDag {
   id: string;
   datum: string;

@@ -7,6 +7,7 @@ import {
   KOPREGEL,
   rittenBestandsnaam,
   rittenWerkboek,
+  VERBLIJFSKOSTEN_KOPPEN,
   type RittenExport,
 } from "../ritten";
 
@@ -40,6 +41,7 @@ const INVOER: RittenExport = {
   ],
   huidigeVergoeding: 0.25,
   eigenReistijdUrenPerDag: 2.0,
+  verblijfskosten: [],
   vandaag: "2026-10-20",
 };
 
@@ -159,6 +161,55 @@ describe("Excel met ritten (SPEC.md 6.7)", () => {
     expect(blad.getCell("B4").value).toBe(
       "verschilt per rit, zie de kolom Vergoeding per km",
     );
+  });
+
+  it("zet de verblijfskosten op een eigen blad, met een totaal", async () => {
+    const inhoud = await rittenWerkboek({
+      ...INVOER,
+      verblijfskosten: [
+        {
+          id: "v1",
+          medewerkerId: "proef",
+          datum: "2026-10-20",
+          omschrijving: "Hotel, 1 nacht",
+          bedrag: 89.5,
+          doel: "Tweedaagse training",
+          betaaldOp: "2026-10-25",
+          aangemaaktOp: "2026-10-20T20:00:00Z",
+        },
+        {
+          id: "v2",
+          medewerkerId: "proef",
+          datum: "2026-10-21",
+          omschrijving: "Hotel, 1 nacht",
+          bedrag: 92.35,
+          doel: "Tweedaagse training",
+          betaaldOp: null,
+          aangemaaktOp: "2026-10-21T20:00:00Z",
+        },
+      ],
+    }).xlsx.writeBuffer();
+    const terug = new ExcelJS.Workbook();
+    await terug.xlsx.load(inhoud as ArrayBuffer);
+    const blad = terug.worksheets[1];
+    expect(blad.name).toBe("Verblijfskosten oktober 2026");
+    expect((blad.getRow(4).values as unknown[]).slice(1)).toEqual([...VERBLIJFSKOSTEN_KOPPEN]);
+    expect(blad.getRow(5).getCell(4).value).toBe(89.5);
+    expect(blad.getRow(6).getCell(5).value).toBe("nog niet");
+    expect(blad.getRow(7).getCell(4).value).toMatchObject({
+      formula: "SUM(D5:D6)",
+      result: 181.85,
+    });
+  });
+
+  it("meldt een maand zonder verblijfskosten op het tweede blad", async () => {
+    const blad = (await (async () => {
+      const inhoud = await rittenWerkboek(INVOER).xlsx.writeBuffer();
+      const terug = new ExcelJS.Workbook();
+      await terug.xlsx.load(inhoud as ArrayBuffer);
+      return terug.worksheets[1];
+    })());
+    expect(blad.getCell("B5").value).toBe("Geen verblijfskosten in oktober 2026.");
   });
 
   it("maakt een bestandsnaam zonder spaties of accenten", () => {

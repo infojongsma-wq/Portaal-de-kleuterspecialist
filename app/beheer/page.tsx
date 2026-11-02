@@ -7,6 +7,7 @@ import { MedewerkersBeheer } from "@/components/beheer/medewerkers-beheer";
 import { RittenOverzicht } from "@/components/beheer/ritten-overzicht";
 import { SoortenBeheer } from "@/components/beheer/soorten-beheer";
 import { TrainingenGedaan } from "@/components/beheer/trainingen-gedaan";
+import { VerblijfskostenBeheer } from "@/components/beheer/verblijfskosten-beheer";
 import { WeekmailBlok } from "@/components/beheer/weekmail-blok";
 import { Voortgangsbalk } from "@/components/uren/voortgangsbalk";
 import { Button } from "@/components/ui/button";
@@ -27,12 +28,18 @@ import {
   urenPerCategorie,
 } from "@/lib/data/queries";
 import {
+  formatteerBedrag,
   formatteerDatum,
   formatteerUren,
   naarIsoDatum,
 } from "@/lib/formatteer";
 import { rittenset } from "@/lib/data/ritten";
 import { trainingsboekhouding } from "@/lib/data/trainingen";
+import { verblijfskostenset } from "@/lib/data/verblijfskosten";
+import {
+  verblijfskostenPerMedewerker,
+  verblijfskostenTotaal,
+} from "@/lib/ritten/verblijfskosten";
 import {
   isMaand,
   maandVan,
@@ -81,6 +88,7 @@ export default async function BeheerPagina({
     soorten,
     ritten,
     boekhouding,
+    verblijf,
   ] = await Promise.all([
     huidigeMedewerker(),
     haalInstellingen(),
@@ -89,12 +97,23 @@ export default async function BeheerPagina({
     haalAlleActiviteitsoorten(),
     rittenset(),
     trainingsboekhouding(),
+    verblijfskostenset(),
   ]);
   const trainingenGedaan = await haalGedaneTrainingen(boekhouding);
   // Alleen het adres en welke instellingen ontbreken; het wachtwoord komt
   // nooit in de pagina.
   const mail = mailInstellingen();
   const aantalVoorWeekmail = aantalTrainingen(voorDeWeekmail(trainingenGedaan));
+  const verblijfskosten = verblijfskostenPerMedewerker(
+    verblijf.declaraties,
+    profielen.map((profiel) => ({
+      id: profiel.id,
+      naam: `${profiel.voornaam} ${profiel.achternaam}`.trim(),
+      actief: profiel.actief,
+      rol: profiel.rol,
+    })),
+  );
+  const nogTeBetalen = verblijf.declaraties.filter((d) => d.betaaldOp === null);
   const aantalTeFactureren = trainingenGedaan.reduce(
     (som, medewerker) =>
       som +
@@ -219,6 +238,47 @@ export default async function BeheerPagina({
               <p className="px-6 pb-6 text-sm text-muted-foreground">
                 Nog één stap: het vinkje Factuur verstuurd staat nog niet in de
                 database. Zie PUBLICEREN.md, stap 4e.
+              </p>
+            )}
+          </details>
+        </Card>
+
+        {/* Verblijfskosten: in- en uit te klappen, standaard dicht */}
+        <Card id="verblijfskosten" className="scroll-mt-20 p-0">
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl p-5 hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+              <div className="grid gap-1">
+                <CardTitle>Verblijfskosten</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  {verblijf.beschikbaar
+                    ? nogTeBetalen.length === 0
+                      ? "Niets te betalen"
+                      : `${formatteerBedrag(verblijfskostenTotaal(nogTeBetalen))} nog te betalen · ${nogTeBetalen.length} ${nogTeBetalen.length === 1 ? "declaratie" : "declaraties"}`
+                    : "Nog één stap nodig; klik om te openen."}
+                </p>
+              </div>
+              <span className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground">
+                <span className="group-open:hidden">Openen</span>
+                <span className="hidden group-open:inline">Sluiten</span>
+                <ChevronDown
+                  aria-hidden
+                  className="size-5 transition-transform group-open:rotate-180"
+                />
+              </span>
+            </summary>
+
+            <p className="px-6 pb-4 text-sm text-muted-foreground">
+              Wat de medewerkers bij Ritten declareren, zoals een hotel. Vink Ja
+              aan wanneer jullie het bedrag hebben betaald; de declaratie gaat
+              dan naar het tabblad Betaald, en de medewerker kan hem niet meer
+              wijzigen. De kopie van de bon komt per mail.
+            </p>
+            {verblijf.beschikbaar ? (
+              <VerblijfskostenBeheer lijst={verblijfskosten} />
+            ) : (
+              <p className="px-6 pb-6 text-sm text-muted-foreground">
+                Nog één stap: de verblijfskosten staan nog niet in de database.
+                Zie PUBLICEREN.md, stap 4g.
               </p>
             )}
           </details>

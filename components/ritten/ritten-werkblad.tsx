@@ -6,13 +6,15 @@ import { Eye } from "lucide-react";
 import { MaandOverzicht } from "@/components/ritten/maand-overzicht";
 import { ReistijdenAanvullen } from "@/components/ritten/reistijden-aanvullen";
 import { RitFormulier } from "@/components/ritten/rit-formulier";
+import { VerblijfskostenFormulier } from "@/components/ritten/verblijfskosten-formulier";
+import { VerblijfskostenOverzicht } from "@/components/ritten/verblijfskosten-overzicht";
 import {
   ThuisadresKaart,
   thuisadresInEenRegel,
   type Thuisadres,
 } from "@/components/ritten/thuisadres-kaart";
 import { Card, CardContent } from "@/components/ui/card";
-import type { Rit } from "@/lib/data/types";
+import type { Rit, Verblijfskosten } from "@/lib/data/types";
 import type { School } from "@/lib/ritten/plaatsen";
 
 /**
@@ -39,6 +41,9 @@ export function RittenWerkblad({
   vergoedingPerKm,
   eigenReistijdUrenPerDag,
   zonderReistijd,
+  maandVerblijfskosten,
+  verblijfskostenBeschikbaar,
+  bonAdres,
   vandaag,
 }: {
   naam: string;
@@ -59,9 +64,19 @@ export function RittenWerkblad({
   eigenReistijdUrenPerDag: number;
   /** Ritten van deze medewerker zonder reistijd, over alle maanden. */
   zonderReistijd: number;
+  /** De verblijfskosten van de gekozen maand (SPEC.md 6.7). */
+  maandVerblijfskosten: Verblijfskosten[];
+  /** Staat de tabel voor verblijfskosten al in de database? */
+  verblijfskostenBeschikbaar: boolean;
+  /** Waar de kopie van een bon heen gaat, of `null`. */
+  bonAdres: string | null;
   vandaag: string;
 }) {
   const [teWijzigen, setTeWijzigen] = React.useState<Rit | null>(null);
+  const [verblijfTeWijzigen, setVerblijfTeWijzigen] =
+    React.useState<Verblijfskosten | null>(null);
+  const gekozenVerblijf =
+    maandVerblijfskosten.find((d) => d.id === verblijfTeWijzigen?.id) ?? null;
 
   // Is de rit intussen verwijderd, of staat er een andere maand, dan valt hij
   // weg en toont het formulier weer een nieuwe rit.
@@ -93,6 +108,16 @@ export function RittenWerkblad({
                 onKlaar={() => setTeWijzigen(null)}
               />
             </Card>
+            {verblijfskostenBeschikbaar ? (
+              <Card className="p-5">
+                <VerblijfskostenFormulier
+                  declaratie={gekozenVerblijf}
+                  vandaag={vandaag}
+                  bonAdres={bonAdres}
+                  onKlaar={() => setVerblijfTeWijzigen(null)}
+                />
+              </Card>
+            ) : null}
           </>
         ) : (
           <Card>
@@ -132,6 +157,15 @@ export function RittenWerkblad({
           geselecteerdeRitId={gekozenRit?.id ?? null}
           onWijzig={setTeWijzigen}
         />
+        {verblijfskostenBeschikbaar ? (
+          <VerblijfskostenOverzicht
+            declaraties={maandVerblijfskosten}
+            maand={maand}
+            magWijzigen={magWijzigen}
+            geselecteerdeId={gekozenVerblijf?.id ?? null}
+            onWijzig={setVerblijfTeWijzigen}
+          />
+        ) : null}
       </div>
     </div>
   );
