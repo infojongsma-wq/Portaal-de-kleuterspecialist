@@ -387,8 +387,8 @@ al als gedaan is afgevinkt. Opnieuw publiceren is niet nodig.
 
 ### 2. De weekmail instellen (±10 minuten)
 
-Elke maandag om 08:00 stuurt het portaal een mail met de trainingen die die
-week als gedaan zijn afgevinkt, per medewerker. Die mail gaat via een mailbox
+Elke maandag vanaf 08:00 stuurt het portaal een mail met de trainingen die
+die week als gedaan zijn afgevinkt, per medewerker. Die mail gaat via een mailbox
 van je eigen domein, bij Strato. Zo komt er geen andere partij bij die de namen
 van medewerkers en scholen ziet.
 
@@ -414,7 +414,7 @@ van medewerkers en scholen ziet.
 3. **Deployments** → bovenste regel → **⋯** → **Redeploy**, want een
    variabele gaat pas mee bij een nieuwe bouw.
 
-**Controleren:** open `/diagnose`. Bij **Weekmail (maandag 08:00)** hoort een
+**Controleren:** open `/diagnose`. Bij **Weekmail (maandag vanaf 08:00)** hoort een
 vinkje te staan: dan kan het portaal inloggen op de mailserver. Er gaat bij die
 controle geen mail. Daarna kun je in **Beheer** → **Trainingen gedaan** op
 **Weekmail nu versturen** klikken: de eerste mail bevat alles wat al is
@@ -422,10 +422,13 @@ afgevinkt. Wat in een mail stond, krijgt geen label **Nieuw** meer en komt
 maandag niet nog een keer.
 
 **Tijdstip.** Vercel rekent in UTC en kent geen zomer- en wintertijd. Daarom
-staan er voor de weekmail twee tijden in `vercel.json`; het portaal verstuurt
-alleen bij de tijd die in Nederland 08:00 is. Op het gratis abonnement van
-Vercel komt een aanroep ergens binnen het uur, dus tussen 08:00 en 09:00. Bij
-**Settings** → **Cron Jobs** staat `/api/weekmail` twee keer; dat hoort zo.
+roept Vercel het portaal voor de weekmail op maandag en dinsdag zes keer aan
+(`vercel.json`). De eerste aanroep vanaf maandag 08:00 Nederlandse tijd
+verstuurt de mail. Lukt dat niet, dan probeert de volgende aanroep het
+opnieuw, tot en met dinsdag. Op het gratis abonnement van Vercel komt een
+aanroep ergens binnen het uur. Bij **Settings** → **Cron Jobs** staat
+`/api/weekmail` zes keer; dat hoort zo. Wat er bij elke aanroep gebeurde,
+staat in **Beheer** bij de weekmail (stap 4h).
 
 **Geen link in de mail.** Je logt zelf in. Bovendien weigert het spamfilter
 van Strato mail met een link naar vercel.app ("Sending of SPAM is not
@@ -487,6 +490,34 @@ Daarna staat bij Ritten het formulier **Verblijfskosten declareren**, en in
 Beheer het blok **Verblijfskosten**. Opnieuw publiceren is niet nodig. Onder
 het formulier staat dat de medewerker een kopie van de bon mailt, naar het
 adres in `WEEKMAIL_AAN` (stap 4e).
+
+---
+
+## Stap 4h — Pogingen van de weekmail (jij, ±2 minuten)
+
+Het portaal noteert elke keer dat Vercel het aanroept voor de weekmail, met
+het tijdstip en wat er gebeurde. In **Beheer** → **Trainingen gedaan** staat
+dat onder **Automatische pogingen**. Zo zie je ook achteraf of de mail is
+gelukt, en zo niet, waarom. De logboeken van Vercel bewaren dat op het gratis
+abonnement maar een uur.
+
+1. Open `supabase/migrations/20261116090000_weekmail_pogingen.sql` op GitHub
+   en kopieer het met **Copy raw file**.
+2. Supabase → **SQL Editor** → **+ New query**. Plak het in dat lege venster.
+3. Klik op **Run**. Onderin hoort `Success. No rows returned` te staan. Twee
+   keer draaien kan geen kwaad.
+
+Opnieuw publiceren is niet nodig. Alleen jij kunt de pogingen zien; niemand
+kan ze met een gewone inlog wijzigen.
+
+**Controleren:** open `/diagnose`. Bij **Weekmail (maandag vanaf 08:00)**
+hoort een vinkje te staan. Staat er dat de tabel voor de pogingen ontbreekt,
+dan is deze stap nog niet gelukt.
+
+**Staat er in Beheer een rode waarschuwing dat Vercel niet heeft
+aangeroepen?** Kijk dan in Vercel bij **Settings** → **Cron Jobs** of
+`/api/weekmail` erbij staat en of de vaste aanroepen aanstaan. Met **Weekmail
+nu versturen** stuur je de mail intussen zelf.
 
 ---
 
@@ -561,7 +592,8 @@ Je portaal staat nu op een `vercel.app`-adres. Voor `portaal.dekleuterspecialist
 | Rittenregistratie (tabblad Ritten) | gebouwd — zie stap 4d, eerst de SQL draaien |
 | Trainingen gedaan met vinkje Factuur verstuurd (Beheer) | gebouwd — zie stap 4e, eerst de SQL draaien |
 | Agenda medewerkers (Beheer, knop rechtsboven) | gebouwd |
-| Weekmail op maandag 08:00 | gebouwd — zie stap 4e, eerst de mailbox instellen in Vercel |
+| Weekmail op maandag vanaf 08:00, met herkansing tot en met dinsdag | gebouwd — zie stap 4e, eerst de mailbox instellen in Vercel |
+| Pogingen van de weekmail in Beheer | gebouwd — zie stap 4h, eerst de SQL draaien |
 | Reistijd uit de ritten, met Afwijkende reistijd | gebouwd — zie stap 4f, eerst de SQL draaien |
 | Afspraak verplaatsen en verwijderen vanuit de agenda | gebouwd |
 | Verblijfskosten declareren, met vinkje Betaald in Beheer | gebouwd — zie stap 4g, eerst de SQL draaien |

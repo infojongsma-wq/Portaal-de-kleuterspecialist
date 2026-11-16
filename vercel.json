@@ -10,11 +10,27 @@
     },
     {
       "path": "/api/weekmail",
-      "schedule": "0 6 * * 1"
+      "schedule": "0 6 * * 1,2"
     },
     {
       "path": "/api/weekmail",
-      "schedule": "0 7 * * 1"
+      "schedule": "0 7 * * 1,2"
+    },
+    {
+      "path": "/api/weekmail",
+      "schedule": "0 8 * * 1,2"
+    },
+    {
+      "path": "/api/weekmail",
+      "schedule": "0 10 * * 1,2"
+    },
+    {
+      "path": "/api/weekmail",
+      "schedule": "0 13 * * 1,2"
+    },
+    {
+      "path": "/api/weekmail",
+      "schedule": "0 16 * * 1,2"
     }
   ]
 }

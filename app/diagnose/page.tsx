@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cronGeheimBezwaren } from "@/lib/cron/geheim";
 import { formatteerKm } from "@/lib/formatteer";
 import {
   googleSleutel,
@@ -385,9 +386,14 @@ export default async function DiagnosePagina() {
   );
 }
 
-/** Kan de weekmail op maandagochtend vertrekken? Verstuurt zelf niets. */
+/**
+ * Kan de weekmail op maandagochtend vertrekken? Verstuurt zelf niets. Kijkt
+ * naar de instellingen, naar het geheim waarmee Vercel aanroept, naar de
+ * tabellen met de geheime sleutel (zoals de automatische mail ze leest), en
+ * of het portaal kan inloggen op de mailserver.
+ */
 async function weekmailControle(): Promise<Uitkomst> {
-  const naam = "Weekmail (maandag 08:00)";
+  const naam = "Weekmail (maandag vanaf 08:00)";
   const { instellingen, ontbreekt } = mailInstellingen();
   const zonderGeheim = !process.env.CRON_SECRET?.trim();
   const zonderSleutel = !process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
@@ -405,12 +411,45 @@ async function weekmailControle(): Promise<Uitkomst> {
     };
   }
 
+  // Het geheim zelf komt nooit op het scherm; alleen wat eraan opvalt.
+  const bezwaren = cronGeheimBezwaren(process.env.CRON_SECRET ?? "");
+  if (bezwaren.length > 0) {
+    return {
+      naam,
+      goed: false,
+      toelichting: `CRON_SECRET ${bezwaren.join(", ")}. Dan kan Vercel het geheim anders meesturen dan het portaal verwacht, en gaat de automatische weekmail niet. Zet in Vercel een nieuwe waarde van alleen letters en cijfers, minstens 16 tekens, en publiceer opnieuw.`,
+    };
+  }
+
+  // Zoals de automatische mail: met de geheime sleutel, zonder inlog.
+  const beheer = supabaseBeheer();
+  if (beheer) {
+    const [mails, pogingen] = await Promise.all([
+      beheer.from("weekmails").select("id").limit(1),
+      beheer.from("weekmail_pogingen").select("id").limit(1),
+    ]);
+    const fout = mails.error ?? pogingen.error;
+    if (fout) {
+      const ontbreekt = fout.code === "42P01" || fout.code === "PGRST205";
+      return {
+        naam,
+        goed: false,
+        toelichting: ontbreekt
+          ? mails.error
+            ? "De tabellen voor de weekmail ontbreken nog. Zie PUBLICEREN.md stap 4e."
+            : "De tabel voor de pogingen van de weekmail ontbreekt nog. Zie PUBLICEREN.md stap 4h."
+          : "Met de geheime sleutel kan het portaal niet bij de tabellen van de weekmail. Dan gaat de automatische weekmail niet; de knop in Beheer werkt wel.",
+        melding: meldingVan(fout),
+      };
+    }
+  }
+
   try {
     await controleerMailserver(instellingen);
     return {
       naam,
       goed: true,
-      toelichting: `Alles staat erin en het portaal kan inloggen op ${instellingen.host}. De weekmail gaat naar ${instellingen.aan}.`,
+      toelichting: `Alles staat erin en het portaal kan inloggen op ${instellingen.host}. De weekmail gaat naar ${instellingen.aan}. Wat er bij de automatische mail gebeurde, staat in Beheer.`,
     };
   } catch (fout) {
     return { naam, goed: false, toelichting: mailFoutMelding(fout) };

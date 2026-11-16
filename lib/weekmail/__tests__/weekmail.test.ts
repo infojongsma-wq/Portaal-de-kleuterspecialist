@@ -3,30 +3,44 @@ import { describe, expect, it } from "vitest";
 import type { TrainingenVanMedewerker } from "@/lib/trainingen/gedaan";
 import { veiligeHtml, weekmailBericht } from "../bericht";
 import {
-  isWeekmailMoment,
+  binnenWeekmailVenster,
   tijdstipInNederland,
+  vanafMaandag,
   weekInNederland,
 } from "../tijd";
 
-describe("tijdstip van de weekmail (SPEC.md 6.6)", () => {
-  it("wintertijd: 07:xx UTC op maandag is 08:xx in Nederland", () => {
+describe("tijdvenster van de weekmail (SPEC.md 6.6)", () => {
+  it("wintertijd: vanaf 07:00 UTC op maandag, want dat is 08:00 in Nederland", () => {
     // 26 oktober 2026 is een maandag; de wintertijd begon op 25 oktober.
-    expect(isWeekmailMoment(new Date("2026-10-26T06:30:00Z"))).toBe(false); // 07:30
-    expect(isWeekmailMoment(new Date("2026-10-26T07:00:00Z"))).toBe(true); // 08:00
-    expect(isWeekmailMoment(new Date("2026-10-26T07:59:00Z"))).toBe(true); // 08:59
-    expect(isWeekmailMoment(new Date("2026-10-26T08:00:00Z"))).toBe(false); // 09:00
+    expect(binnenWeekmailVenster(new Date("2026-10-26T06:30:00Z"))).toBe(false); // 07:30
+    expect(binnenWeekmailVenster(new Date("2026-10-26T06:59:00Z"))).toBe(false); // 07:59
+    expect(binnenWeekmailVenster(new Date("2026-10-26T07:00:00Z"))).toBe(true); // 08:00
+    expect(binnenWeekmailVenster(new Date("2026-10-26T08:00:00Z"))).toBe(true); // 09:00
+    expect(binnenWeekmailVenster(new Date("2026-10-26T16:30:00Z"))).toBe(true); // 17:30
   });
 
-  it("zomertijd: 06:xx UTC op maandag is 08:xx in Nederland", () => {
+  it("zomertijd: vanaf 06:00 UTC op maandag", () => {
     // 1 juni 2026 is een maandag.
-    expect(isWeekmailMoment(new Date("2026-06-01T06:00:00Z"))).toBe(true); // 08:00
-    expect(isWeekmailMoment(new Date("2026-06-01T06:45:00Z"))).toBe(true); // 08:45
-    expect(isWeekmailMoment(new Date("2026-06-01T07:15:00Z"))).toBe(false); // 09:15
+    expect(binnenWeekmailVenster(new Date("2026-06-01T05:59:00Z"))).toBe(false); // 07:59
+    expect(binnenWeekmailVenster(new Date("2026-06-01T06:00:00Z"))).toBe(true); // 08:00
+    expect(binnenWeekmailVenster(new Date("2026-06-01T07:15:00Z"))).toBe(true); // 09:15
   });
 
-  it("alleen op maandag", () => {
-    expect(isWeekmailMoment(new Date("2026-10-27T07:30:00Z"))).toBe(false); // dinsdag
-    expect(isWeekmailMoment(new Date("2026-10-25T07:30:00Z"))).toBe(false); // zondag
+  it("dinsdag de hele dag, als herkansing; daarna niet meer", () => {
+    expect(binnenWeekmailVenster(new Date("2026-10-27T06:10:00Z"))).toBe(true); // di 07:10
+    expect(binnenWeekmailVenster(new Date("2026-10-27T22:50:00Z"))).toBe(true); // di 23:50
+    expect(binnenWeekmailVenster(new Date("2026-10-27T23:10:00Z"))).toBe(false); // wo 00:10
+    expect(binnenWeekmailVenster(new Date("2026-10-30T07:30:00Z"))).toBe(false); // vrijdag
+    expect(binnenWeekmailVenster(new Date("2026-10-25T07:30:00Z"))).toBe(false); // zondag
+  });
+
+  it("een mail met de knop telt mee vanaf maandag 08:00 Nederlandse tijd", () => {
+    expect(vanafMaandag(new Date("2026-10-26T06:45:00Z"))).toBe(false); // ma 07:45
+    expect(vanafMaandag(new Date("2026-10-26T07:05:00Z"))).toBe(true); // ma 08:05
+    expect(vanafMaandag(new Date("2026-10-28T05:00:00Z"))).toBe(true); // wo 06:00
+    // Met een ander uur: maandag 10:00.
+    expect(vanafMaandag(new Date("2026-10-26T08:30:00Z"), 10)).toBe(false); // ma 09:30
+    expect(vanafMaandag(new Date("2026-10-26T09:00:00Z"), 10)).toBe(true); // ma 10:00
   });
 
   it("de week volgt de Nederlandse datum, ISO, met maandag als eerste dag", () => {

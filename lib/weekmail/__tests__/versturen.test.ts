@@ -36,7 +36,10 @@ vi.mock("../smtp", () => ({
 type Tabel = Record<string, unknown>[];
 
 /** Een heel klein namaak-Supabase: alleen wat de weekmail gebruikt. */
-function namaakDatabase(tabellen: Record<string, Tabel>) {
+function namaakDatabase(
+  tabellen: Record<string, Tabel>,
+  fouten: Record<string, { code: string; message: string }> = {},
+) {
   let volgnummer = 0;
 
   function vraag(tabel: string) {
@@ -50,6 +53,7 @@ function namaakDatabase(tabellen: Record<string, Tabel>) {
       if (actie === "invoegen") {
         const rij: Record<string, unknown> = {
           id: `mail-${++volgnummer}`,
+          aangemaakt_op: KLOK,
           ...nieuw,
           verzonden_op: null,
         };
@@ -61,6 +65,7 @@ function namaakDatabase(tabellen: Record<string, Tabel>) {
         tabellen[tabel] = [...rijen(), rij];
         return { data: rij, error: null };
       }
+      if (fouten[tabel]) return { data: null, error: fouten[tabel] };
       const geraakt = rijen().filter((rij) => filters.every((f) => f(rij)));
       if (actie === "verwijderen") {
         tabellen[tabel] = rijen().filter((rij) => !geraakt.includes(rij));
@@ -81,6 +86,10 @@ function namaakDatabase(tabellen: Record<string, Tabel>) {
       },
       not: (kolom: string) => {
         filters.push((rij) => rij[kolom] != null);
+        return bouwer;
+      },
+      is: (kolom: string, waarde: unknown) => {
+        filters.push((rij) => (waarde === null ? rij[kolom] == null : rij[kolom] === waarde));
         return bouwer;
       },
       order: () => bouwer,
@@ -142,13 +151,16 @@ function startgegevens(): Record<string, Tabel> {
   };
 }
 
-const MAANDAG = new Date("2026-10-26T07:05:00Z");
+const MAANDAG = new Date("2026-10-26T07:05:00Z"); // 08:05 in Nederland
 const opties = { automatisch: true, nu: MAANDAG };
+/** Wanneer een nieuwe rij in de namaakdatabase is aangemaakt. */
+let KLOK = MAANDAG.toISOString();
 
 describe("de weekmail versturen (SPEC.md 6.6)", () => {
   beforeEach(() => {
     verstuurd.length = 0;
     mailFaalt = false;
+    KLOK = MAANDAG.toISOString();
     delete process.env.PROEF_ZONDER_MAIL;
   });
 
@@ -230,6 +242,73 @@ describe("de weekmail versturen (SPEC.md 6.6)", () => {
       status: "niet-ingesteld",
       ontbreekt: ["SMTP_HOST"],
     });
+    expect(tabellen.weekmails).toHaveLength(0);
+  });
+
+  it("heeft de beheerder vanaf maandag 08:00 al op de knop gedrukt, dan gaat de vaste mail niet", async () => {
+    const tabellen = startgegevens();
+    tabellen.weekmails.push({
+      id: "knop", week: "2026-W44", automatisch: false, verzonden_op: "2026-10-26T07:30:00Z", // 08:30
+    });
+    const uitkomst = await verstuurWeekmail(namaakDatabase(tabellen), {
+      ...opties,
+      nu: new Date("2026-10-26T09:05:00Z"),
+    });
+
+    expect(uitkomst).toEqual({ status: "al-verstuurd" });
+    expect(verstuurd).toHaveLength(0);
+  });
+
+  it("een mail met de knop van vóór maandag 08:00 telt niet als de weekmail", async () => {
+    const tabellen = startgegevens();
+    tabellen.weekmails.push({
+      id: "knop", week: "2026-W44", automatisch: false, verzonden_op: "2026-10-26T06:30:00Z", // 07:30
+    });
+    const uitkomst = await verstuurWeekmail(namaakDatabase(tabellen), opties);
+
+    expect(uitkomst.status).toBe("verstuurd");
+    expect(verstuurd).toHaveLength(1);
+  });
+
+  it("een poging die halverwege is gestrand, staat na tien minuten een nieuwe poging toe", async () => {
+    const tabellen = startgegevens();
+    tabellen.weekmails.push({
+      id: "gestrand", week: "2026-W44", automatisch: true, verzonden_op: null,
+      aangemaakt_op: "2026-10-26T06:50:00Z", // een kwartier eerder
+    });
+    const uitkomst = await verstuurWeekmail(namaakDatabase(tabellen), opties);
+
+    expect(uitkomst).toEqual({ status: "verstuurd", aantal: 2 });
+    expect(tabellen.weekmails).toHaveLength(1);
+    expect(tabellen.weekmails[0].id).not.toBe("gestrand");
+    expect(tabellen.weekmails[0].verzonden_op).toBe(MAANDAG.toISOString());
+  });
+
+  it("een poging die net bezig is, wordt niet verstoord", async () => {
+    const tabellen = startgegevens();
+    tabellen.weekmails.push({
+      id: "bezig", week: "2026-W44", automatisch: true, verzonden_op: null,
+      aangemaakt_op: "2026-10-26T07:01:00Z", // vier minuten eerder
+    });
+    const uitkomst = await verstuurWeekmail(namaakDatabase(tabellen), opties);
+
+    expect(uitkomst).toEqual({ status: "al-verstuurd" });
+    expect(verstuurd).toHaveLength(0);
+    expect(tabellen.weekmails.map((r) => r.id)).toEqual(["bezig"]);
+  });
+
+  it("een fout bij het lezen wordt een melding in plaats van een vastloper", async () => {
+    const tabellen = startgegevens();
+    const uitkomst = await verstuurWeekmail(
+      namaakDatabase(tabellen, {
+        verstuurde_facturen: { code: "42501", message: "permission denied" },
+      }),
+      opties,
+    );
+
+    expect(uitkomst.status).toBe("fout");
+    expect(uitkomst.status === "fout" && uitkomst.melding).toContain("permission denied");
+    expect(verstuurd).toHaveLength(0);
     expect(tabellen.weekmails).toHaveLength(0);
   });
 });

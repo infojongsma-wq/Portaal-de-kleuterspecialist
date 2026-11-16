@@ -1,3 +1,4 @@
+import { cronGeheimKlopt } from "@/lib/cron/geheim";
 import { leesSupabaseOmgeving } from "@/lib/supabase/omgeving";
 
 /**
@@ -26,7 +27,7 @@ export const dynamic = "force-dynamic";
 export async function GET(verzoek: Request) {
   const geheim = process.env.CRON_SECRET?.trim();
 
-  if (geheim && verzoek.headers.get("authorization") !== `Bearer ${geheim}`) {
+  if (geheim && !cronGeheimKlopt(verzoek.headers.get("authorization"), geheim)) {
     return Response.json({ wakker: false }, { status: 401 });
   }
 

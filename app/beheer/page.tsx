@@ -36,6 +36,7 @@ import {
 import { rittenset } from "@/lib/data/ritten";
 import { trainingsboekhouding } from "@/lib/data/trainingen";
 import { verblijfskostenset } from "@/lib/data/verblijfskosten";
+import { weekmailPogingen } from "@/lib/data/weekmail";
 import {
   verblijfskostenPerMedewerker,
   verblijfskostenTotaal,
@@ -49,6 +50,7 @@ import {
 import { rittenmaand } from "@/lib/ritten/overzicht";
 import { aantalTrainingen, voorDeWeekmail } from "@/lib/trainingen/gedaan";
 import { CATEGORIELABELS } from "@/lib/uren";
+import { pogingenOverzicht } from "@/lib/weekmail/pogingen";
 import { mailInstellingen } from "@/lib/weekmail/smtp";
 import { tijdstipInNederland } from "@/lib/weekmail/tijd";
 
@@ -89,6 +91,7 @@ export default async function BeheerPagina({
     ritten,
     boekhouding,
     verblijf,
+    pogingen,
   ] = await Promise.all([
     huidigeMedewerker(),
     haalInstellingen(),
@@ -98,6 +101,9 @@ export default async function BeheerPagina({
     rittenset(),
     trainingsboekhouding(),
     verblijfskostenset(),
+    // De lijst met pogingen is een hulpmiddel: lukt het lezen niet, dan
+    // staat de rest van Beheer er gewoon.
+    weekmailPogingen().catch(() => ({ beschikbaar: false, pogingen: [] })),
   ]);
   const trainingenGedaan = await haalGedaneTrainingen(boekhouding);
   // Alleen het adres en welke instellingen ontbreken; het wachtwoord komt
@@ -231,6 +237,11 @@ export default async function BeheerPagina({
                       : null
                   }
                   aantalNieuw={aantalVoorWeekmail}
+                  pogingen={
+                    pogingen.beschikbaar
+                      ? pogingenOverzicht(pogingen.pogingen, nu)
+                      : null
+                  }
                 />
                 <TrainingenGedaan lijst={trainingenGedaan} />
               </>

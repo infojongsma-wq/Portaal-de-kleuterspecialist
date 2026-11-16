@@ -362,15 +362,15 @@ vastgelegd_door  uuid references profielen(id)
 - Dit is alleen de registratie dát er een factuur is gestuurd. Het portaal maakt zelf geen facturen (hoofdstuk 10).
 - Alleen bij een afspraak op school met status `voltooid`. Uitvinken verwijdert de rij. Elke wijziging komt in het wijzigingslog (4.10).
 
-### 4.13 `weekmails` en `weekmail_trainingen`
+### 4.13 `weekmails`, `weekmail_trainingen` en `weekmail_pogingen`
 
-Welke weekmails er zijn verstuurd (6.6), en welke gedane trainingen daarin stonden.
+Welke weekmails er zijn verstuurd (6.6), welke gedane trainingen daarin stonden, en wat er bij elke automatische poging gebeurde.
 
 ```sql
 -- weekmails
 id                 uuid primary key
 week               text not null                -- ISO-week, '2026-W44'
-automatisch        boolean not null             -- true: de vaste maandagmail; false: met de knop
+automatisch        boolean not null             -- true: de vaste weekmail; false: met de knop
 verzonden_op       timestamptz                  -- leeg zolang de mail onderweg is
 aantal_trainingen  integer not null default 0
 
@@ -378,10 +378,19 @@ aantal_trainingen  integer not null default 0
 id                 uuid primary key
 weekmail_id        uuid not null references weekmails(id) on delete cascade
 afspraak_id        uuid not null unique references afspraken(id) on delete cascade
+
+-- weekmail_pogingen
+id                 uuid primary key
+week               text not null                -- ISO-week van de aanroep
+uitkomst           text not null                -- 'verstuurd', 'al-verstuurd', 'buiten-venster', 'niet-ingesteld' of 'fout'
+melding            text                         -- bij een fout: wat er misging, zonder persoonsgegevens
+aantal_trainingen  integer
 ```
 
 - Hooguit één automatische weekmail per week: een unieke index op `week` waar `automatisch` waar is.
+- Een automatische weekmail die tien minuten na het vastleggen nog niet is verzonden, is halverwege gestrand. Die rij gaat bij de volgende poging weg, zodat het opnieuw kan.
 - Een training staat hooguit één keer in een weekmail: `afspraak_id` is uniek. Wordt een training uitgevinkt en later opnieuw afgevinkt, dan komt hij niet nog eens in de mail.
+- `weekmail_pogingen` krijgt een regel bij elke aanroep van Vercel voor de weekmail, ook als er niets te doen was. Alleen de server schrijft erin, met de geheime sleutel. Er staan geen namen of adressen in. Regels ouder dan 90 dagen gaan weg.
 
 ### 4.14 `verblijfskosten`
 
@@ -690,8 +699,10 @@ Alleen voor `beheerder`:
 - **Trainingen gedaan** — een blok dat in- en uitklapt, standaard dicht; dicht toont het hoeveel trainingen nog te factureren zijn en hoeveel er nieuw zijn voor de weekmail. Open: per medewerker de afspraken op school met status `voltooid`, de nieuwste bovenaan. Ook wat al was afgevinkt voordat dit blok bestond. Per regel: datum, school met plaats, titel met soort, en het vinkje **Factuur verstuurd**, met altijd **Ja** ernaast en de datum waarop het is gezet (4.12). Twee tabbladen: **Nog te factureren** en **Factuur verstuurd**. Aanvinken zet een training in het tweede tabblad, uitvinken terug in het eerste. Wat in de volgende weekmail komt, heeft het label **Nieuw**. Alleen de beheerder ziet en zet het vinkje.
 - **Agenda medewerkers** (`/beheer/agenda`) — één FullCalendar met de afspraken van alle medewerkers, elke medewerker in een eigen kleur en per medewerker aan en uit te zetten. Klikken op een afspraak toont de details ernaast. Alleen bekijken: wijzigen doet de medewerker zelf, in de eigen agenda.
 - **Verblijfskosten** — een blok dat in- en uitklapt, standaard dicht; dicht toont het het bedrag dat nog te betalen is. Open: per medewerker de gedeclareerde verblijfskosten (4.14), de nieuwste bovenaan, in de tabbladen **Nog te betalen** en **Betaald**. Per regel datum, omschrijving, doel en bedrag, en het vinkje **Betaald** met altijd **Ja** ernaast en de datum waarop het is gezet. Daarna kan de medewerker de declaratie niet meer wijzigen of verwijderen.
-- **Weekmail** — elke maandag om 08:00 Nederlandse tijd een mail naar het adres in de serverinstelling `WEEKMAIL_AAN`, met per medewerker de trainingen die sinds de vorige weekmail als gedaan zijn afgevinkt en waarvan de factuur nog niet is verstuurd: datum, school met plaats en titel. De eerste weekmail bevat alles wat al was afgevinkt. Er staat geen link in: de beheerder logt zelf in, en spamfilters weigeren mail met een link naar vercel.app. Is er niets nieuws, dan gaat de mail toch, met die mededeling. De knop **Nu versturen** stuurt dezelfde mail meteen. In Beheer staat wanneer de laatste weekmail ging. De mail gaat via de mailserver van het eigen domein (3), niet via een aparte maildienst.
-  - *Tijdstip:* Vercel roept het adres op maandag twee keer aan, om 06:00 en 07:00 UTC; de mail gaat bij de aanroep waarbij het in Nederland tussen 08:00 en 09:00 is. Zo klopt het in zomer- en wintertijd. Op het gratis Vercel-abonnement komt een aanroep ergens binnen dat uur, dus tussen 08:00 en 09:00.
+- **Weekmail** — elke maandag vanaf 08:00 Nederlandse tijd een mail naar het adres in de serverinstelling `WEEKMAIL_AAN`, met per medewerker de trainingen die sinds de vorige weekmail als gedaan zijn afgevinkt en waarvan de factuur nog niet is verstuurd: datum, school met plaats en titel. De eerste weekmail bevat alles wat al was afgevinkt. Er staat geen link in: de beheerder logt zelf in, en spamfilters weigeren mail met een link naar vercel.app. Is er niets nieuws, dan gaat de mail toch, met die mededeling. De knop **Nu versturen** stuurt dezelfde mail meteen. In Beheer staat wanneer de laatste weekmail ging. De mail gaat via de mailserver van het eigen domein (3), niet via een aparte maildienst.
+  - *Tijdstip en herhalen:* Vercel roept het adres op maandag en dinsdag zes keer aan, om 06:00, 07:00, 08:00, 10:00, 13:00 en 16:00 UTC. De eerste aanroep vanaf maandag 08:00 Nederlandse tijd verstuurt de mail; een aanroep daarvoor doet niets. Zo klopt het in zomer- en wintertijd. Lukt het niet, dan probeert de volgende aanroep het opnieuw, tot en met dinsdag, net zolang tot de mailserver de mail aanneemt. Daarna doen de aanroepen van die week niets meer. Op het gratis Vercel-abonnement komt een aanroep ergens binnen het uur.
+  - *Met de knop:* heeft de beheerder vanaf maandag 08:00 zelf op **Nu versturen** gedrukt, dan telt dat als de weekmail van die week, en gaat de automatische niet meer.
+  - *Pogingen:* in Beheer staan de automatische pogingen van de laatste week, met tijdstip en uitkomst in gewone taal (4.13). Is er na maandag 10:00 nog geen enkele aanroep geweest, dan staat er een waarschuwing om in Vercel bij de vaste aanroepen (Cron Jobs) te kijken.
 - **Medewerkers** — profielen aanmaken, uitnodigen per e-mail, contract met uren per week en ingangsdatum vastleggen
 - **Urenverantwoording** — per medewerker en per periode: gepland versus gerealiseerd, saldo ten opzichte van de norm, uitsplitsing per categorie, grafiek met normlijn en werkelijke lijn
 - **Soorten afspraken** — per soort instellen of de uren vastliggen (op school: uren op locatie en voorbereiding) of dat de medewerker ze zelf invult (anders: onder welke urencategorie ze vallen en of ze meetellen als werktijd)
@@ -756,6 +767,7 @@ Op elke tabel RLS aanzetten. Basisregels:
 | `verstuurde_facturen` | geen toegang | alles |
 | `verblijfskosten` | eigen lezen; toevoegen, wijzigen en verwijderen zolang niet betaald; niet zelf op betaald zetten | alles |
 | `weekmails`, `weekmail_trainingen` | geen toegang | alles |
+| `weekmail_pogingen` | geen toegang | alleen lezen; schrijven doet alleen de server |
 | `activiteitsoorten` | alleen lezen | alles |
 | `niet_inzetbare_dagen` | alleen lezen | alles |
 | `instellingen` | alleen lezen | alles |
@@ -803,7 +815,7 @@ Verplichte geautomatiseerde tests vóór fase 4 als afgerond geldt:
 7. **Autorisatietest:** medewerker A mag op geen enkele manier bij de afspraken of uren van medewerker B
 8. Afspraken 'anders' (5.1 en 5.3): zelf ingevulde uren tellen mee zonder voorbereiding en reistijd; Niet beschikbaar telt nergens mee, ook niet in de waarschuwing bij meer dan 12 uur
 9. Ritten (5.7): de km bij heen en terug, het bedrag per rit op centen, de voorbeeldmaand, en het terugvinden van een eerder gereden route in beide richtingen. De autorisatietest uit punt 7 geldt ook voor ritten
-10. Trainingen gedaan en weekmail (6.6): alleen afspraken op school met status `voltooid`, ook eerder afgevinkte; de weekmail bevat alleen wat nog niet gemeld is en nog geen verstuurde factuur heeft, en gaat alleen op maandag tussen 08:00 en 09:00 Nederlandse tijd, in zomer- en wintertijd. Een medewerker kan het factuurvinkje niet zien of zetten
+10. Trainingen gedaan en weekmail (6.6): alleen afspraken op school met status `voltooid`, ook eerder afgevinkte; de weekmail bevat alleen wat nog niet gemeld is en nog geen verstuurde factuur heeft, en gaat vanaf maandag 08:00 Nederlandse tijd, in zomer- en wintertijd. Mislukt hij, dan volgt een nieuwe poging tot en met dinsdag, en nooit meer dan één automatische mail per week. Een mail met de knop vanaf maandag 08:00 telt als de weekmail van die week. Een medewerker kan het factuurvinkje niet zien of zetten
 11. Verblijfskosten (6.6 en 6.7): het totaal op hele centen, een bedrag met hooguit twee decimalen, en de autorisatie: een medewerker ziet alleen de eigen declaraties, zet ze niet zelf op betaald, en wijzigt of verwijdert ze niet meer zodra ze betaald zijn
 
 ---

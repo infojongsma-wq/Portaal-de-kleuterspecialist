@@ -15,7 +15,7 @@ import {
 } from "@/lib/trainingen/gedaan";
 import { weekmailBericht } from "./bericht";
 import { mailFoutMelding, mailInstellingen, verstuurMail } from "./smtp";
-import { weekInNederland } from "./tijd";
+import { vanafMaandag, weekInNederland } from "./tijd";
 
 /**
  * De weekmail samenstellen, versturen en vastleggen (SPEC.md 4.13 en 6.6).
@@ -25,13 +25,19 @@ import { weekInNederland } from "./tijd";
  * knop "Nu versturen". In beide gevallen ziet de verbinding de afspraken van
  * alle medewerkers.
  *
- * Volgorde, zodat er nooit twee keer dezelfde mail gaat en een mislukte mail
- * niets kwijtraakt:
+ * Volgorde, zodat er geen twee vaste mails in een week gaan en een mislukte
+ * mail niets kwijtraakt:
  *  1. een rij in `weekmails` maken. Voor de vaste mail kan dat één keer per
- *     week; een tweede poging stuit op de unieke index en stopt hier;
+ *     week; een tweede poging stuit op de unieke index en stopt hier. Staat
+ *     die rij er al langer dan tien minuten zonder dat de mail is verzonden,
+ *     dan is die poging halverwege gestrand; dan gaat de rij weg en volgt een
+ *     nieuwe poging;
  *  2. de mail versturen. Mislukt dat, dan gaat de rij weer weg en kan het
  *     opnieuw;
  *  3. vastleggen welke trainingen erin stonden.
+ *
+ * De vaste mail gaat ook niet als de beheerder vanaf maandag 08:00 al zelf op
+ * de knop heeft gedrukt: dan is de weekmail van die week er al.
  */
 
 export type WeekmailUitkomst =
@@ -40,9 +46,62 @@ export type WeekmailUitkomst =
   | { status: "niet-ingesteld"; ontbreekt: string[] }
   | { status: "fout"; melding: string };
 
+/** Na zoveel minuten zonder verzonden mail geldt een vaste weekmail als gestrand. */
+const GESTRAND_NA_MINUTEN = 10;
+
 /** Postgres en PostgREST zeggen allebei op hun eigen manier "deze tabel bestaat niet". */
 function tabelOntbreekt(code: string | undefined): boolean {
   return code === "42P01" || code === "PGRST205";
+}
+
+const TABELLEN_ONTBREKEN: WeekmailUitkomst = {
+  status: "fout",
+  melding:
+    "De tabellen voor de weekmail staan nog niet in de database. Draai de SQL uit PUBLICEREN.md, stap 4e.",
+};
+
+/** Is de weekmail van deze week al verzonden, automatisch of met de knop vanaf maandag 08:00? */
+async function weekAlGedaan(supabase: SupabaseClient, week: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("weekmails")
+    .select("automatisch, verzonden_op")
+    .eq("week", week)
+    .not("verzonden_op", "is", null);
+  // Lukt deze vraag niet, dan volgt de fout vanzelf bij het vastleggen.
+  if (error || !data) return false;
+  return data.some(
+    (rij) => rij.automatisch === true || vanafMaandag(new Date(String(rij.verzonden_op))),
+  );
+}
+
+/**
+ * Haalt de vaste mail van deze week weg als die halverwege is gestrand: nog
+ * niet verzonden en ouder dan tien minuten. Geeft `true` als er een nieuwe
+ * poging kan komen.
+ */
+async function geefGestrandePogingVrij(
+  supabase: SupabaseClient,
+  week: string,
+  nu: Date,
+): Promise<boolean> {
+  const { data } = await supabase
+    .from("weekmails")
+    .select("id, verzonden_op, aangemaakt_op")
+    .eq("week", week)
+    .eq("automatisch", true)
+    .maybeSingle();
+  if (!data || data.verzonden_op !== null) return false;
+
+  const leeftijdInMinuten =
+    (nu.getTime() - new Date(String(data.aangemaakt_op)).getTime()) / 60_000;
+  if (!(leeftijdInMinuten >= GESTRAND_NA_MINUTEN)) return false;
+
+  const { error } = await supabase
+    .from("weekmails")
+    .delete()
+    .eq("id", data.id)
+    .is("verzonden_op", null);
+  return !error;
 }
 
 export async function verstuurWeekmail(
@@ -52,13 +111,28 @@ export async function verstuurWeekmail(
   const { instellingen, ontbreekt } = mailInstellingen();
   if (!instellingen) return { status: "niet-ingesteld", ontbreekt };
 
-  const [profielen, klanten, soorten, afspraken, boekhouding] = await Promise.all([
-    supabase.from("profielen").select("*"),
-    supabase.from("klanten").select("*"),
-    supabase.from("activiteitsoorten").select("*"),
-    supabase.from("afspraken").select("*").eq("status", "voltooid"),
-    leesTrainingsboekhouding(supabase),
-  ]);
+  const week = weekInNederland(opties.nu);
+  if (opties.automatisch && (await weekAlGedaan(supabase, week))) {
+    return { status: "al-verstuurd" };
+  }
+
+  let gegevens;
+  try {
+    gegevens = await Promise.all([
+      supabase.from("profielen").select("*"),
+      supabase.from("klanten").select("*"),
+      supabase.from("activiteitsoorten").select("*"),
+      supabase.from("afspraken").select("*").eq("status", "voltooid"),
+      leesTrainingsboekhouding(supabase),
+    ]);
+  } catch (fout) {
+    return {
+      status: "fout",
+      melding:
+        fout instanceof Error ? fout.message : "De gegevens konden niet worden opgehaald.",
+    };
+  }
+  const [profielen, klanten, soorten, afspraken, boekhouding] = gegevens;
 
   const leesFout = [profielen.error, klanten.error, soorten.error, afspraken.error].find(
     Boolean,
@@ -69,13 +143,7 @@ export async function verstuurWeekmail(
       melding: `De gegevens konden niet worden opgehaald (${leesFout.code ?? "onbekend"}).`,
     };
   }
-  if (!boekhouding.beschikbaar) {
-    return {
-      status: "fout",
-      melding:
-        "De tabellen voor de weekmail staan nog niet in de database. Draai de SQL uit PUBLICEREN.md, stap 4e.",
-    };
-  }
+  if (!boekhouding.beschikbaar) return TABELLEN_ONTBREKEN;
 
   const lijst = gedaneTrainingen({
     afspraken: (afspraken.data ?? []).map((rij) => naarAfspraak(rij as Rij)),
@@ -95,24 +163,27 @@ export async function verstuurWeekmail(
   });
   const nieuw = voorDeWeekmail(lijst);
   const aantal = aantalTrainingen(nieuw);
-  const week = weekInNederland(opties.nu);
 
   // 1. Vastleggen dat deze mail gaat.
-  const { data: mail, error: claimFout } = await supabase
-    .from("weekmails")
-    .insert({ week, automatisch: opties.automatisch })
-    .select("id")
-    .single();
+  const leg = () =>
+    supabase
+      .from("weekmails")
+      .insert({ week, automatisch: opties.automatisch })
+      .select("id")
+      .single();
+  let { data: mail, error: claimFout } = await leg();
+
+  if (
+    claimFout?.code === "23505" &&
+    (await geefGestrandePogingVrij(supabase, week, opties.nu))
+  ) {
+    ({ data: mail, error: claimFout } = await leg());
+  }
 
   if (claimFout || !mail) {
+    // Een andere poging is net bezig, of de mail van deze week is al weg.
     if (claimFout?.code === "23505") return { status: "al-verstuurd" };
-    if (tabelOntbreekt(claimFout?.code)) {
-      return {
-        status: "fout",
-        melding:
-          "De tabellen voor de weekmail staan nog niet in de database. Draai de SQL uit PUBLICEREN.md, stap 4e.",
-      };
-    }
+    if (tabelOntbreekt(claimFout?.code)) return TABELLEN_ONTBREKEN;
     return {
       status: "fout",
       melding: `De weekmail kon niet worden vastgelegd (${claimFout?.code ?? "onbekend"}).`,

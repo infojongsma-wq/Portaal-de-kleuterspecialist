@@ -6,16 +6,19 @@ import { Mail } from "lucide-react";
 
 import { verstuurWeekmailNu } from "@/app/beheer/acties";
 import { Button } from "@/components/ui/button";
+import type { PogingenOverzicht } from "@/lib/weekmail/pogingen";
 
 /**
  * De weekmail in Beheer (SPEC.md 6.6): waar en wanneer hij heen gaat, wanneer
- * de laatste ging, en de knop om hem meteen te versturen.
+ * de laatste ging, de automatische pogingen van de laatste week, en de knop
+ * om hem meteen te versturen.
  */
 export function WeekmailBlok({
   ontvanger,
   ontbreekt,
   laatste,
   aantalNieuw,
+  pogingen,
 }: {
   /** `null` als de weekmail nog niet is ingesteld. */
   ontvanger: string | null;
@@ -24,6 +27,8 @@ export function WeekmailBlok({
   /** Al opgemaakt in Nederlandse tijd, met het aantal trainingen. */
   laatste: { tijdstip: string; aantal: number } | null;
   aantalNieuw: number;
+  /** `null` zolang de tabel voor de pogingen er nog niet is (PUBLICEREN.md stap 4h). */
+  pogingen: PogingenOverzicht | null;
 }) {
   const router = useRouter();
   const [bezig, setBezig] = React.useState(false);
@@ -66,9 +71,10 @@ export function WeekmailBlok({
           </p>
           {ontvanger ? (
             <p className="text-muted-foreground">
-              Elke maandag om 08:00 naar {ontvanger}, met de trainingen die
+              Elke maandag vanaf 08:00 naar {ontvanger}, met de trainingen die
               sinds de vorige weekmail als gedaan zijn afgevinkt en waarvan de
-              factuur nog niet is verstuurd.
+              factuur nog niet is verstuurd. Lukt het niet, dan probeert het
+              portaal het die dag en op dinsdag opnieuw.
             </p>
           ) : (
             <p className="text-muted-foreground">
@@ -94,6 +100,7 @@ export function WeekmailBlok({
         </Button>
       </div>
       {ontvanger ? <p className="text-xs text-muted-foreground">{nieuwTekst}</p> : null}
+      {ontvanger ? <Pogingen overzicht={pogingen} /> : null}
       {melding ? (
         <p
           role={melding.gelukt ? "status" : "alert"}
@@ -102,6 +109,48 @@ export function WeekmailBlok({
           {melding.tekst}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+function Pogingen({ overzicht }: { overzicht: PogingenOverzicht | null }) {
+  if (!overzicht) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Hier komt te staan wat er bij de automatische weekmail gebeurde, na één
+        stap: PUBLICEREN.md, stap 4h.
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid gap-1 border-t pt-3">
+      <p className="font-medium">{overzicht.kop}</p>
+      {overzicht.waarschuwing ? (
+        <p role="alert" className="text-destructive">
+          {overzicht.waarschuwing}
+        </p>
+      ) : null}
+      {overzicht.regels.length === 0 ? (
+        overzicht.waarschuwing ? null : (
+          <p className="text-muted-foreground">
+            Nog geen. De eerste staat er na de eerstvolgende maandagochtend.
+          </p>
+        )
+      ) : (
+        <ul className="grid gap-1">
+          {overzicht.regels.map((regel, index) => (
+            <li key={index} className="grid gap-x-3 sm:grid-cols-[auto_1fr]">
+              <span className="whitespace-nowrap tabular-nums text-muted-foreground">
+                {regel.tijdstip}
+              </span>
+              <span className={regel.goed ? undefined : "text-destructive"}>
+                {regel.tekst}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
