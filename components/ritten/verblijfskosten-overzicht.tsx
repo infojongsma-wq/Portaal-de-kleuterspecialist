@@ -31,7 +31,7 @@ import {
   formatteerDatum,
   formatteerDatumKort,
 } from "@/lib/formatteer";
-import { maandNaam } from "@/lib/ritten/maand";
+import { maandNaam, periodeTekst } from "@/lib/ritten/maand";
 import { verblijfskostenTotaal } from "@/lib/ritten/verblijfskosten";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +57,7 @@ export function VerblijfskostenOverzicht({
   const [teVerwijderen, setTeVerwijderen] = React.useState<Verblijfskosten | null>(null);
   const [melding, setMelding] = React.useState<string | null>(null);
   const naamVanMaand = maandNaam(maand);
+  const periode = periodeTekst(maand);
 
   async function verwijder() {
     if (!teVerwijderen) return;
@@ -70,11 +71,12 @@ export function VerblijfskostenOverzicht({
     <Card className="gap-0 p-0 print:mt-6 print:break-inside-avoid">
       <div className="border-b p-4">
         <h2 className="text-lg font-semibold">Verblijfskosten van {naamVanMaand}</h2>
+        <p className="text-xs text-muted-foreground">{periode}</p>
       </div>
 
       {declaraties.length === 0 ? (
         <p className="p-6 text-sm text-muted-foreground">
-          Geen verblijfskosten in {naamVanMaand}.
+          Geen verblijfskosten in {naamVanMaand} ({periode}).
         </p>
       ) : (
         <Table>

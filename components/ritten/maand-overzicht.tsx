@@ -43,7 +43,7 @@ import {
   formatteerUrenKlok,
 } from "@/lib/formatteer";
 import { naarRitReistijdInvoer } from "@/lib/ritten/reistijd";
-import { maandNaam } from "@/lib/ritten/maand";
+import { maandNaam, periodeTekst } from "@/lib/ritten/maand";
 import {
   bedragVanRit,
   kmVanRit,
@@ -105,6 +105,8 @@ export function MaandOverzicht({
     eigenReistijdUrenPerDag,
   );
   const naamVanMaand = maandNaam(maand);
+  // Een ritmaand loopt van de 21e tot en met de 20e (SPEC.md 6.7).
+  const periode = periodeTekst(maand);
 
   // Staat er in de hele maand één en dezelfde vergoeding, dan in de kop; anders
   // per rit in de tabel.
@@ -130,9 +132,10 @@ export function MaandOverzicht({
               <ChevronLeft aria-hidden />
             </Link>
           </Button>
-          <h2 className="min-w-48 text-center text-lg font-semibold">
-            Ritten van {naamVanMaand}
-          </h2>
+          <div className="min-w-48 text-center">
+            <h2 className="text-lg font-semibold">Ritten van {naamVanMaand}</h2>
+            <p className="text-xs text-muted-foreground">{periode}</p>
+          </div>
           <Button variant="outline" size="icon" asChild className="afdruk-verbergen">
             <Link href={paginaAdres(volgendeMaand)} aria-label="Volgende maand">
               <ChevronRight aria-hidden />
@@ -159,6 +162,7 @@ export function MaandOverzicht({
       {/* Alleen op papier: wie, waar vandaan en tegen welk tarief. */}
       <div className="hidden gap-0.5 px-4 pt-4 text-sm print:grid">
         <p className="text-base font-semibold">Rittenregistratie {naamVanMaand}</p>
+        <p>Periode: {periode}</p>
         <p>Medewerker: {naam}</p>
         {thuisadres ? <p>Thuisadres: {thuisadres}</p> : null}
         {vergoedingInKop != null ? (
@@ -169,7 +173,7 @@ export function MaandOverzicht({
 
       {ritten.length === 0 ? (
         <p className="p-6 text-sm text-muted-foreground">
-          Nog geen ritten in {naamVanMaand}.
+          Nog geen ritten in {naamVanMaand} ({periode}).
           {magWijzigen ? " Vul links je eerste rit in." : ""}
         </p>
       ) : (

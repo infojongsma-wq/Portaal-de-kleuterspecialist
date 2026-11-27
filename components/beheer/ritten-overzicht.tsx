@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatteerBedrag, formatteerKm } from "@/lib/formatteer";
-import { maandNaam } from "@/lib/ritten/maand";
+import { maandNaam, periodeTekst } from "@/lib/ritten/maand";
 import type { Rittenmaand } from "@/lib/ritten/overzicht";
 
 /**
@@ -52,7 +52,10 @@ export function RittenOverzicht({
             <ChevronLeft aria-hidden />
           </Link>
         </Button>
-        <span className="min-w-40 text-center font-medium">{naamVanMaand}</span>
+        <span className="grid min-w-40 text-center">
+          <span className="font-medium">{naamVanMaand}</span>
+          <span className="text-xs text-muted-foreground">{periodeTekst(maand)}</span>
+        </span>
         <Button variant="outline" size="icon" asChild>
           <Link href={beheerAdres(volgendeMaand)} aria-label="Volgende maand" scroll={false}>
             <ChevronRight aria-hidden />

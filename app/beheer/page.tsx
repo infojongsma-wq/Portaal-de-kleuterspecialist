@@ -431,8 +431,9 @@ export default async function BeheerPagina({
             <CardTitle>Ritten</CardTitle>
             <p className="text-sm text-muted-foreground">
               Per maand per medewerker: het aantal ritten, de kilometers en de
-              kilometervergoeding. Met Bekijken zie je de ritten zelf en kun je
-              ze afdrukken.
+              kilometervergoeding. Een ritmaand loopt van de 21e van de vorige
+              maand tot en met de 20e, zodat je na de 20e kunt uitbetalen. Met
+              Bekijken zie je de ritten zelf en kun je ze afdrukken.
             </p>
           </CardHeader>
           {ritten.beschikbaar ? (

@@ -54,14 +54,17 @@ async function heenEnWeer(invoer: RittenExport) {
 }
 
 describe("Excel met ritten (SPEC.md 6.7)", () => {
-  it("noemt maand, medewerker, thuisadres en vergoeding bovenaan", async () => {
+  it("noemt maand, periode, medewerker, thuisadres en vergoeding bovenaan", async () => {
     const blad = await heenEnWeer(INVOER);
     expect(blad.name).toBe("Ritten oktober 2026");
     expect(blad.getCell("A1").value).toBe("Rittenregistratie oktober 2026");
-    expect(blad.getCell("B2").value).toBe("Proef Medewerker");
-    expect(blad.getCell("B3").value).toBe("Voorbeeldstraat 1, 1234 AB Proefdorp");
-    expect(String(blad.getCell("B4").value)).toMatch(/^€\s0,25 per km$/);
-    expect(blad.getCell("B5").value).toBe("20-10-2026");
+    // Een ritmaand loopt van de 21e tot en met de 20e.
+    expect(blad.getCell("A2").value).toBe("Periode");
+    expect(blad.getCell("B2").value).toBe("21-09-2026 t/m 20-10-2026");
+    expect(blad.getCell("B3").value).toBe("Proef Medewerker");
+    expect(blad.getCell("B4").value).toBe("Voorbeeldstraat 1, 1234 AB Proefdorp");
+    expect(String(blad.getCell("B5").value)).toMatch(/^€\s0,25 per km$/);
+    expect(blad.getCell("B6").value).toBe("20-10-2026");
   });
 
   it("zet de kolomkoppen op de afgesproken regel", async () => {
@@ -158,7 +161,7 @@ describe("Excel met ritten (SPEC.md 6.7)", () => {
       ...INVOER,
       ritten: [rit({ id: "a", vergoedingPerKm: 0.23 }), rit({ id: "b" })],
     });
-    expect(blad.getCell("B4").value).toBe(
+    expect(blad.getCell("B5").value).toBe(
       "verschilt per rit, zie de kolom Vergoeding per km",
     );
   });
@@ -193,6 +196,7 @@ describe("Excel met ritten (SPEC.md 6.7)", () => {
     await terug.xlsx.load(inhoud as ArrayBuffer);
     const blad = terug.worksheets[1];
     expect(blad.name).toBe("Verblijfskosten oktober 2026");
+    expect(blad.getCell("B3").value).toBe("21-09-2026 t/m 20-10-2026");
     expect((blad.getRow(4).values as unknown[]).slice(1)).toEqual([...VERBLIJFSKOSTEN_KOPPEN]);
     expect(blad.getRow(5).getCell(4).value).toBe(89.5);
     expect(blad.getRow(6).getCell(5).value).toBe("nog niet");

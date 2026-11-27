@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 
 import type { Rit, Verblijfskosten } from "@/lib/data/types";
 import { formatteerBedrag, formatteerDatum } from "@/lib/formatteer";
-import { maandNaam } from "@/lib/ritten/maand";
+import { maandNaam, periodeTekst } from "@/lib/ritten/maand";
 import { naarRitReistijdInvoer } from "@/lib/ritten/reistijd";
 import { verblijfskostenTotaal } from "@/lib/ritten/verblijfskosten";
 import {
@@ -24,7 +24,7 @@ import {
  */
 
 /** Op deze regel staan de kolomkoppen; daarboven de gegevens van de maand. */
-export const KOPREGEL = 7;
+export const KOPREGEL = 8;
 
 export const KOLOMKOPPEN = [
   "Datum",
@@ -149,6 +149,8 @@ export function rittenWerkboek(invoer: RittenExport): ExcelJS.Workbook {
   blad.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF026666" } };
 
   const kopgegevens: [string, string][] = [
+    // Een ritmaand loopt van de 21e tot en met de 20e (SPEC.md 6.7).
+    ["Periode", periodeTekst(invoer.maand)],
     ["Medewerker", invoer.naam],
     ["Thuisadres", invoer.thuisadres ?? "niet ingesteld"],
     ["Vergoeding", vergoedingTekst(invoer)],
@@ -315,6 +317,9 @@ function verblijfskostenBlad(werkboek: ExcelJS.Workbook, invoer: RittenExport) {
   blad.getCell("A2").value = "Medewerker";
   blad.getCell("A2").font = { bold: true };
   blad.getCell("B2").value = invoer.naam;
+  blad.getCell("A3").value = "Periode";
+  blad.getCell("A3").font = { bold: true };
+  blad.getCell("B3").value = periodeTekst(invoer.maand);
 
   const kop = blad.getRow(4);
   kop.values = [...VERBLIJFSKOSTEN_KOPPEN];

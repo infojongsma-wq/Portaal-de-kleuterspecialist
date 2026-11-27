@@ -19,8 +19,8 @@ export const metadata = { title: "Ritten · De Kleuterspecialist" };
 export const dynamic = "force-dynamic";
 
 /**
- * Rittenregistratie (SPEC.md 6.7): ritten invoeren, per maand bekijken,
- * afdrukken en als Excel downloaden.
+ * Rittenregistratie (SPEC.md 6.7): ritten invoeren, per ritmaand (van de 21e
+ * tot en met de 20e) bekijken, afdrukken en als Excel downloaden.
  *
  * Een medewerker ziet en wijzigt alleen de eigen ritten. De beheerder kiest
  * bovenaan van wie hij de ritten bekijkt.
@@ -64,7 +64,7 @@ export default async function RittenPagina({
   return (
     <Pagina
       titel="Ritten"
-      omschrijving="Houd hier je gereden kilometers en je reistijd bij, en declareer verblijfskosten zoals een hotel. De reistijd telt mee voor je uren. Per maand kun je alles afdrukken of als Excel downloaden, ook halverwege de maand."
+      omschrijving="Houd hier je gereden kilometers en je reistijd bij, en declareer verblijfskosten zoals een hotel. De reistijd telt mee voor je uren. Een maand loopt hier van de 21e van de vorige maand tot en met de 20e; zo wordt alles elke maand na de 20e uitbetaald. Per maand kun je alles afdrukken of als Excel downloaden, ook halverwege de maand."
       acties={
         isBeheerder ? (
           <MedewerkerKiezer

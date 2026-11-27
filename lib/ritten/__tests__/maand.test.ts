@@ -4,6 +4,9 @@ import {
   inMaand,
   isMaand,
   maandNaam,
+  maandVan,
+  periodeTekst,
+  periodeVan,
   vandaagInNederland,
   verschuifMaand,
 } from "../maand";
@@ -25,9 +28,29 @@ describe("maanden van de rittenregistratie", () => {
     expect(maandNaam("2026-10")).toBe("oktober 2026");
   });
 
-  it("weet of een datum in een maand valt", () => {
-    expect(inMaand("2026-10-31", "2026-10")).toBe(true);
-    expect(inMaand("2026-11-01", "2026-10")).toBe(false);
+  it("een ritmaand loopt van de 21e van de vorige maand tot en met de 20e", () => {
+    // November 2026 is 21 oktober tot en met 20 november.
+    expect(inMaand("2026-10-20", "2026-11")).toBe(false);
+    expect(inMaand("2026-10-21", "2026-11")).toBe(true);
+    expect(inMaand("2026-11-01", "2026-11")).toBe(true);
+    expect(inMaand("2026-11-20", "2026-11")).toBe(true);
+    expect(inMaand("2026-11-21", "2026-11")).toBe(false);
+  });
+
+  it("de ritmaand van een datum, ook over de jaargrens", () => {
+    expect(maandVan("2026-10-20")).toBe("2026-10");
+    expect(maandVan("2026-10-21")).toBe("2026-11");
+    expect(maandVan("2026-12-21")).toBe("2027-01");
+    expect(maandVan("2026-12-31")).toBe("2027-01");
+    expect(maandVan("2027-01-20")).toBe("2027-01");
+    // Februari: de 21e tot en met de 28e of 29e hoort al bij maart.
+    expect(maandVan("2028-02-29")).toBe("2028-03");
+  });
+
+  it("noemt de eerste en de laatste dag van een ritmaand", () => {
+    expect(periodeVan("2026-11")).toEqual({ van: "2026-10-21", tot: "2026-11-20" });
+    expect(periodeVan("2027-01")).toEqual({ van: "2026-12-21", tot: "2027-01-20" });
+    expect(periodeTekst("2026-11")).toBe("21-10-2026 t/m 20-11-2026");
   });
 
   it("neemt de Nederlandse datum, ook als het in UTC nog gisteren is", () => {
