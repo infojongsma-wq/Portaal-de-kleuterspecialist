@@ -105,7 +105,7 @@ export function MaandOverzicht({
     eigenReistijdUrenPerDag,
   );
   const naamVanMaand = maandNaam(maand);
-  // Een ritmaand loopt van de 21e tot en met de 20e (SPEC.md 6.7).
+  // Een ritmaand is geen kalendermaand, zie lib/ritten/maand.ts (SPEC.md 6.7).
   const periode = periodeTekst(maand);
 
   // Staat er in de hele maand één en dezelfde vergoeding, dan in de kop; anders

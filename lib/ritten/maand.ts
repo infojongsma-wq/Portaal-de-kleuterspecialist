@@ -7,19 +7,23 @@ import { nl } from "date-fns/locale";
  * pagina.
  *
  * Een ritmaand is geen kalendermaand. De ritten en verblijfskosten worden elke
- * maand gedeclareerd en uitbetaald, tot en met de 20e. Een ritmaand loopt
- * daarom van de 21e van de vorige maand tot en met de 20e, en heet naar de
- * maand waarin hij eindigt: `2026-11` (november 2026) is 21-10-2026 tot en
- * met 20-11-2026.
+ * maand gedeclareerd en uitbetaald, tot en met de 15e. Een ritmaand loopt
+ * daarom van de 16e van de vorige maand tot en met de 15e, en heet naar de
+ * maand waarin hij eindigt: `2026-11` (november 2026) is 16-10-2026 tot en
+ * met 15-11-2026.
  *
  * Pure functies, behalve `vandaagInNederland`, die de klok leest.
  */
 
 /**
- * De laatste dag van een ritmaand. Op verzoek van de opdrachtgever (november
- * 2026), zodat de declaratie elke maand na de 20e kan worden uitbetaald.
+ * De laatste dag van een ritmaand. Op verzoek van de opdrachtgever: eerst de
+ * 20e (november 2026), daarna de 15e (december 2026), zodat er na het einde
+ * van de ritmaand wat meer tijd is om de declaratie uit te betalen.
  */
-export const LAATSTE_DAG_VAN_DE_RITMAAND = 20;
+export const LAATSTE_DAG_VAN_DE_RITMAAND = 15;
+
+/** In gewone taal: "van de 16e van de vorige maand tot en met de 15e". */
+export const RITMAAND_IN_WOORDEN = `van de ${LAATSTE_DAG_VAN_DE_RITMAAND + 1}e van de vorige maand tot en met de ${LAATSTE_DAG_VAN_DE_RITMAAND}e`;
 
 const MAAND_PATROON = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -47,8 +51,8 @@ export function vandaagInNederland(nu: Date = new Date()): string {
 }
 
 /**
- * De ritmaand waar een datum in valt: `2026-10-20` hoort bij `2026-10`, en
- * `2026-10-21` al bij `2026-11`.
+ * De ritmaand waar een datum in valt: `2026-10-15` hoort bij `2026-10`, en
+ * `2026-10-16` al bij `2026-11`.
  */
 export function maandVan(datum: string): string {
   const kalendermaand = datum.slice(0, 7);
@@ -75,7 +79,7 @@ export function maandNaam(maand: string): string {
 
 /**
  * De eerste en de laatste dag van een ritmaand, als `jjjj-mm-dd`: bij
- * `2026-11` zijn dat `2026-10-21` en `2026-11-20`.
+ * `2026-11` zijn dat `2026-10-16` en `2026-11-15`.
  */
 export function periodeVan(maand: string): { van: string; tot: string } {
   const dag = (getal: number) => String(getal).padStart(2, "0");
@@ -85,7 +89,7 @@ export function periodeVan(maand: string): { van: string; tot: string } {
   };
 }
 
-/** `2026-11` wordt `21-10-2026 t/m 20-11-2026`. */
+/** `2026-11` wordt `16-10-2026 t/m 15-11-2026`. */
 export function periodeTekst(maand: string): string {
   const { van, tot } = periodeVan(maand);
   const opgemaakt = (iso: string) =>

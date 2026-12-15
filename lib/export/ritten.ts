@@ -149,7 +149,7 @@ export function rittenWerkboek(invoer: RittenExport): ExcelJS.Workbook {
   blad.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF026666" } };
 
   const kopgegevens: [string, string][] = [
-    // Een ritmaand loopt van de 21e tot en met de 20e (SPEC.md 6.7).
+    // Een ritmaand is geen kalendermaand, zie lib/ritten/maand.ts (SPEC.md 6.7).
     ["Periode", periodeTekst(invoer.maand)],
     ["Medewerker", invoer.naam],
     ["Thuisadres", invoer.thuisadres ?? "niet ingesteld"],

@@ -707,7 +707,7 @@ Alleen voor `beheerder`:
 - **Urenverantwoording** — per medewerker en per periode: gepland versus gerealiseerd, saldo ten opzichte van de norm, uitsplitsing per categorie, grafiek met normlijn en werkelijke lijn
 - **Soorten afspraken** — per soort instellen of de uren vastliggen (op school: uren op locatie en voorbereiding) of dat de medewerker ze zelf invult (anders: onder welke urencategorie ze vallen en of ze meetellen als werktijd)
 - **Niet-inzetbare dagen** — schoolvakanties en feestdagen per jaar invoeren
-- **Ritten** — per ritmaand (van de 21e tot en met de 20e, 6.7) per medewerker het aantal ritten, de kilometers en het bedrag, met een totaalregel. Per medewerker **Bekijken** (het tabblad Ritten van die medewerker, waar ook afdrukken kan) en **Excel** (6.7)
+- **Ritten** — per ritmaand (van de 16e tot en met de 15e, 6.7) per medewerker het aantal ritten, de kilometers en het bedrag, met een totaalregel. Per medewerker **Bekijken** (het tabblad Ritten van die medewerker, waar ook afdrukken kan) en **Excel** (6.7)
 - **Instellingen** — eigen reistijd per dag, kilometervergoeding (aan te passen; geldt voor nieuwe ritten), afronding
 - **Wijzigingslog** — alleen lezen
 - **Export** — Excel en PDF per periode
@@ -734,7 +734,7 @@ Tweekolomsindeling, net als het hoofdscherm. Zo eenvoudig dat iedereen het kan i
 
 Onder het formulier staat meteen het totaal: `46,8 km · € 11,70 · reistijd 1u30`.
 
-**Ritmaand.** De ritten en verblijfskosten worden elke maand gedeclareerd en na de 20e uitbetaald. Een maand loopt op dit tabblad daarom van de 21e van de vorige maand tot en met de 20e, en heet naar de maand waarin hij eindigt: *november 2026* is 21-10-2026 t/m 20-11-2026. Bij de naam van de maand staan altijd die twee data. Dit geldt voor het overzicht, het afdrukken, de Excel en het ritten-overzicht in Beheer (6.6); de uren (hoofdstuk 5) blijven per kalendermaand en per jaar. De 20e is een vaste instelling in de code (`LAATSTE_DAG_VAN_DE_RITMAAND`), op verzoek van de opdrachtgever (november 2026).
+**Ritmaand.** De ritten en verblijfskosten worden elke maand gedeclareerd en na de 15e uitbetaald. Een maand loopt op dit tabblad daarom van de 16e van de vorige maand tot en met de 15e, en heet naar de maand waarin hij eindigt: *november 2026* is 16-10-2026 t/m 15-11-2026. Bij de naam van de maand staan altijd die twee data. Dit geldt voor het overzicht, het afdrukken, de Excel en het ritten-overzicht in Beheer (6.6); de uren (hoofdstuk 5) blijven per kalendermaand en per jaar. De 15e is een vaste instelling in de code (`LAATSTE_DAG_VAN_DE_RITMAAND`), op verzoek van de opdrachtgever: eerst de 20e (november 2026), daarna de 15e voor wat meer ruimte bij het uitbetalen (december 2026).
 
 **Rechts:** de ritten van de gekozen maand, met pijltjes naar de vorige en volgende maand. Per rit: datum, doel, van – naar, km, reistijd (met "aangepast" bij een afwijkende reistijd) en bedrag, met wijzigen en verwijderen (na bevestiging). Ook ritten uit het verleden zijn te wijzigen, dus ook hun reistijd. Onderaan het totaal aantal km, het totaalbedrag, de totale reistijd en het deel daarvan dat als werktijd telt (na de eigen tijd per dag, 5.2).
 
@@ -744,7 +744,7 @@ Onder het formulier staat meteen het totaal: `46,8 km · € 11,70 · reistijd 1
 
 Twee knoppen voor de gekozen maand, op elk moment, ook halverwege de maand:
 
-- **Afdrukken** — het maandoverzicht op papier, met een kop: naam, maand met de periode (21e t/m 20e), thuisadres, vergoeding en de datum van afdrukken. Via het afdrukvenster ook als PDF te bewaren.
+- **Afdrukken** — het maandoverzicht op papier, met een kop: naam, maand met de periode (16e t/m 15e), thuisadres, vergoeding en de datum van afdrukken. Via het afdrukvenster ook als PDF te bewaren.
 - **Excel downloaden** — één blad met een kop (periode, naam, thuisadres, vergoeding, datum), de kolommen Datum · Doel van de rit · Van · Naar · Heen en terug · Km enkele reis · Km totaal · Vergoeding per km · Bedrag · Reistijd (uren) · Reistijd aangepast, en een totaalregel. Onder de totaalregel de reistijd van de maand: totaal, eigen tijd en wat als werktijd telt. Getallen als getal met Nederlandse opmaak; ingesteld op A4 liggend, één pagina breed.
 
 **Beheerder:** kiest bovenaan van welke medewerker hij de ritten bekijkt, afdrukt en downloadt. Wijzigen doet de medewerker zelf, net als bij de afspraken.

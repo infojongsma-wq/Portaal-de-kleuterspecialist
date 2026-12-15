@@ -43,7 +43,9 @@ import {
 } from "@/lib/ritten/verblijfskosten";
 import {
   isMaand,
+  LAATSTE_DAG_VAN_DE_RITMAAND,
   maandVan,
+  RITMAAND_IN_WOORDEN,
   vandaagInNederland,
   verschuifMaand,
 } from "@/lib/ritten/maand";
@@ -431,9 +433,9 @@ export default async function BeheerPagina({
             <CardTitle>Ritten</CardTitle>
             <p className="text-sm text-muted-foreground">
               Per maand per medewerker: het aantal ritten, de kilometers en de
-              kilometervergoeding. Een ritmaand loopt van de 21e van de vorige
-              maand tot en met de 20e, zodat je na de 20e kunt uitbetalen. Met
-              Bekijken zie je de ritten zelf en kun je ze afdrukken.
+              kilometervergoeding. Een ritmaand loopt {RITMAAND_IN_WOORDEN},
+              zodat je na de {LAATSTE_DAG_VAN_DE_RITMAAND}e kunt uitbetalen.
+              Met Bekijken zie je de ritten zelf en kun je ze afdrukken.
             </p>
           </CardHeader>
           {ritten.beschikbaar ? (
