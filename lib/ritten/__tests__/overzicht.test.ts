@@ -33,12 +33,13 @@ describe("ritten-overzicht in Beheer (SPEC.md 6.6)", () => {
     rit({ id: "1" }), // a: 46,8 km, € 11,70
     rit({ id: "2", kmEnkel: 10.1, heenEnTerug: false }), // a: 10,1 km, € 2,53
     rit({ id: "3", medewerkerId: "b", kmEnkel: 10, heenEnTerug: false }), // b: 10 km, € 2,50
-    rit({ id: "4", datum: "2026-09-15" }), // ritmaand september
-    rit({ id: "5", datum: "2026-10-16" }), // ritmaand november
-    rit({ id: "6", datum: "2026-09-16", kmEnkel: 0, heenEnTerug: false }), // ritmaand oktober
+    // Oktober 2026 liep nog van 21-09 t/m 20-10.
+    rit({ id: "4", datum: "2026-09-20" }), // ritmaand september
+    rit({ id: "5", datum: "2026-10-21" }), // ritmaand november
+    rit({ id: "6", datum: "2026-09-21", kmEnkel: 0, heenEnTerug: false }), // ritmaand oktober
   ];
 
-  it("telt per medewerker de ritten van de ritmaand, van de 16e tot en met de 15e", () => {
+  it("telt per medewerker de ritten van de ritmaand", () => {
     const { regels } = rittenmaand(ritten, "2026-10", MEDEWERKERS);
     expect(regels.map((regel) => [regel.naam, regel.totaal])).toEqual([
       ["Proef Aalders", { aantal: 3, km: 56.9, bedrag: 14.23 }],

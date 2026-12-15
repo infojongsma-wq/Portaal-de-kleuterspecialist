@@ -9,18 +9,44 @@ import { nl } from "date-fns/locale";
  * Een ritmaand is geen kalendermaand. De ritten en verblijfskosten worden elke
  * maand gedeclareerd en uitbetaald, tot en met de 15e. Een ritmaand loopt
  * daarom van de 16e van de vorige maand tot en met de 15e, en heet naar de
- * maand waarin hij eindigt: `2026-11` (november 2026) is 16-10-2026 tot en
- * met 15-11-2026.
+ * maand waarin hij eindigt: `2027-01` (januari 2027) is 16-12-2026 tot en
+ * met 15-01-2027.
+ *
+ * Tot en met november 2026 eindigde een ritmaand op de 20e; november 2026
+ * (21-10-2026 t/m 20-11-2026) is zo uitbetaald. De overgangsmaand december
+ * 2026 loopt daarom van 21-11-2026 t/m 15-12-2026, zodat geen rit twee keer
+ * wordt uitbetaald.
  *
  * Pure functies, behalve `vandaagInNederland`, die de klok leest.
  */
 
 /**
- * De laatste dag van een ritmaand. Op verzoek van de opdrachtgever: eerst de
- * 20e (november 2026), daarna de 15e (december 2026), zodat er na het einde
- * van de ritmaand wat meer tijd is om de declaratie uit te betalen.
+ * De laatste dag van een ritmaand, nu. Op verzoek van de opdrachtgever (december
+ * 2026), zodat er na het einde van de ritmaand wat meer tijd is om uit te
+ * betalen.
  */
 export const LAATSTE_DAG_VAN_DE_RITMAAND = 15;
+
+/**
+ * Welke laatste dag gold vanaf welke ritmaand, de oudste eerst. Uitbetaalde
+ * maanden houden zo de periode waarmee ze zijn uitbetaald.
+ */
+const LAATSTE_DAG_VANAF: { vanaf: string; dag: number }[] = [
+  // Tot en met november 2026: de 20e (op verzoek van de opdrachtgever,
+  // november 2026). Daarvoor waren het kalendermaanden, maar die staan nu
+  // ook op de 20e, zodat de maanden op elkaar aansluiten.
+  { vanaf: "0000-01", dag: 20 },
+  { vanaf: "2026-12", dag: LAATSTE_DAG_VAN_DE_RITMAAND },
+];
+
+/** De laatste dag van een bepaalde ritmaand: de 20e tot en met november 2026, daarna de 15e. */
+export function laatsteDagVan(maand: string): number {
+  let dag = LAATSTE_DAG_VANAF[0].dag;
+  for (const regel of LAATSTE_DAG_VANAF) {
+    if (maand >= regel.vanaf) dag = regel.dag;
+  }
+  return dag;
+}
 
 /** In gewone taal: "van de 16e van de vorige maand tot en met de 15e". */
 export const RITMAAND_IN_WOORDEN = `van de ${LAATSTE_DAG_VAN_DE_RITMAAND + 1}e van de vorige maand tot en met de ${LAATSTE_DAG_VAN_DE_RITMAAND}e`;
@@ -51,13 +77,13 @@ export function vandaagInNederland(nu: Date = new Date()): string {
 }
 
 /**
- * De ritmaand waar een datum in valt: `2026-10-15` hoort bij `2026-10`, en
- * `2026-10-16` al bij `2026-11`.
+ * De ritmaand waar een datum in valt: `2027-01-15` hoort bij `2027-01`, en
+ * `2027-01-16` al bij `2027-02`.
  */
 export function maandVan(datum: string): string {
   const kalendermaand = datum.slice(0, 7);
   const dag = Number(datum.slice(8, 10));
-  return dag > LAATSTE_DAG_VAN_DE_RITMAAND
+  return dag > laatsteDagVan(kalendermaand)
     ? verschuifMaand(kalendermaand, 1)
     : kalendermaand;
 }
@@ -79,17 +105,19 @@ export function maandNaam(maand: string): string {
 
 /**
  * De eerste en de laatste dag van een ritmaand, als `jjjj-mm-dd`: bij
- * `2026-11` zijn dat `2026-10-16` en `2026-11-15`.
+ * `2027-01` zijn dat `2026-12-16` en `2027-01-15`. Hij begint de dag na het
+ * einde van de vorige ritmaand.
  */
 export function periodeVan(maand: string): { van: string; tot: string } {
   const dag = (getal: number) => String(getal).padStart(2, "0");
+  const vorige = verschuifMaand(maand, -1);
   return {
-    van: `${verschuifMaand(maand, -1)}-${dag(LAATSTE_DAG_VAN_DE_RITMAAND + 1)}`,
-    tot: `${maand}-${dag(LAATSTE_DAG_VAN_DE_RITMAAND)}`,
+    van: `${vorige}-${dag(laatsteDagVan(vorige) + 1)}`,
+    tot: `${maand}-${dag(laatsteDagVan(maand))}`,
   };
 }
 
-/** `2026-11` wordt `16-10-2026 t/m 15-11-2026`. */
+/** `2027-01` wordt `16-12-2026 t/m 15-01-2027`. */
 export function periodeTekst(maand: string): string {
   const { van, tot } = periodeVan(maand);
   const opgemaakt = (iso: string) =>
